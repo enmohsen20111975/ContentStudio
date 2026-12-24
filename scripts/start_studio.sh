@@ -17,18 +17,23 @@ LOG_DIR="$ROOT/outputs"
 mkdir -p "$LOG_DIR"
 PIDS_FILE="$LOG_DIR/.studio.pids"
 
-# ── 0) بيئة Python للخلفية (fastapi/uvicorn فقط — خفيفة، لا PyTorch هنا) ──
-if ! python3 -c "import fastapi, uvicorn, multipart" >/dev/null 2>&1; then
+# ── 0) بيئة Python للخلفية (تفضيل .venv-gpu المحلي الجاهز لتجنب أي تحميل أو خطأ PEP 668) ──
+PY_BIN="python3"
+if [ -x "$ROOT/.venv-gpu/bin/python" ]; then
+  PY_BIN="$ROOT/.venv-gpu/bin/python"
+fi
+
+if ! "$PY_BIN" -c "import fastapi, uvicorn, multipart" >/dev/null 2>&1; then
   echo "⏳ تثبيت متطلبات الخلفية (backend/requirements.txt)…"
-  python3 -m pip install --quiet -r backend/requirements.txt
+  "$PY_BIN" -m pip install --quiet -r backend/requirements.txt
 fi
 
 # ── 1) الخلفية على :4001 ──
 if curl -s --max-time 2 http://127.0.0.1:4001/api/health >/dev/null 2>&1; then
   echo "✅ الخلفية تعمل بالفعل على :4001"
 else
-  echo "🚀 تشغيل الخلفية (FastAPI :4001)…"
-  STUDIO_BACKEND_PORT=4001 nohup python3 backend/server.py \
+  echo "🚀 تشغيل الخلفية (FastAPI :4001 عبر $PY_BIN)…"
+  STUDIO_BACKEND_PORT=4001 nohup "$PY_BIN" backend/server.py \
     > "$LOG_DIR/backend.log" 2>&1 &
   echo $! > "$PIDS_FILE.backend"
   for _ in $(seq 1 30); do
@@ -43,8 +48,13 @@ fi
 # ── 2) الواجهة على :4000 ──
 cd "$ROOT/studio-ui"
 if [ ! -d node_modules ]; then
-  echo "⏳ تثبيت حزم الواجهة (مرة واحدة — npm install)…"
-  npm install --no-audit --no-fund
+  if command -v bun >/dev/null 2>&1; then
+    echo "⏳ تثبيت حزم الواجهة (مرة واحدة — bun install)…"
+    bun install --frozen-lockfile || bun install
+  else
+    echo "⏳ تثبيت حزم الواجهة (مرة واحدة — npm install)…"
+    npm install --no-audit --no-fund
+  fi
 fi
 
 if curl -s --max-time 2 http://127.0.0.1:4000 >/dev/null 2>&1; then
