@@ -1,9 +1,10 @@
 # Agent.md — دستور العمل المباشر لمشروع ContentStudio (Multi-Brand Local AI Studio)
 
-> **آخر تحديث:** 2026-12-24 (التأسيس الكامل والعزل التام عن `GLMinvestment`)
+> **آخر تحديث:** 2026-12-25 (توحيد الـ Monorepo + اعتماد الدستور في `docs/01-الدستور.md` والخطة في `docs/02-الخطة-العامة-والتفصيلية.md`)
 > **المسار المحلي:** `/media/meme/linux_data/my_app/ContentStudio`
 > **فرع العمل الوحيد:** `main` (ممنوع الفروع الجانبية أو PRs أو Force Push)
-> **نموذج التشغيل:** 100% محلي على اللابتوب (لا يُنشر على أي VPS أبداً) — بقيادة **Antigravity كـ CEO وشريك معماري ومنتجي**، وتفويض الكود الكبير لوكلاء التنفيذ (Z.AI / GLM) عبر **Waves معزولة** مع مراجعة وتحقق عملي.
+> **نموذج التشغيل:** 100% محلي على اللابتوب ومفتوح المصدر (MIT) — بقيادة **Antigravity كـ CEO وشريك معماري ومنتجي**، وتفويض الكود الكبير لوكلاء التنفيذ السحابيين عبر **Waves معزولة** مع مراجعة وتحقق عملي.
+> **الوثائق الكانونية:** اقرأ دائماً `docs/01-الدستور.md` (القواعد الحاكمة) و`docs/02-الخطة-العامة-والتفصيلية.md` (خارطة الـ Waves).
 
 ---
 
@@ -16,7 +17,9 @@
 2. **حماية التوكنز والهندسة:** لا تكتب كوداً ضخماً بنفسك إذا أمكن تفويضه في Wave منظّمة ومنضبطة للوكيل المنفّذ؛ ركّز على المعمارية، التجربة البصرية (شبيهة بـ CapCut)، التحقق الحي (`render`, `TTS`, `VRAM`, `build`)، وكشف الـ False Positives.
 3. **قاعدة المصادر المفتوحة أولاً (Open-Source First):** استخدم مكتبات وأدوات مفتوحة المصدر ناضجة (`Remotion`, `FFmpeg`, `Habibi-TTS`, `LMStudio`, `PyMuPDF/pdfplumber`, `Tailwind`, `Radix/shadcn`) بدل اختراع العجلة.
 4. **ممنوع البيانات المختلقة (Zero Fake Data):** لبراند `invist_egx` تحديداً، لا تُدخل أي رقم سعر أو عائد أو إحصائية غير موجودة حرفياً في الـ Fact Pack القادم من `https://invist.m2y.net/api/...`، واستخدم حارس الأرقام في `core/content_factory/script_writer.py`.
-5. **العزل التام عن `GLMinvestment`:** هذا المشروع مستقل تماماً. لا تلمس قواعد بيانات `GLMinvestment` ولا ملفات التداول ولا الـ VPS. التواصل مع `invist.m2y.net` يتم **قراءة فقط عبر HTTPS API** من خلال `brands/invist_egx/adapter.py`.
+5. **خدمة كل مشاريع المالك بصلاحية قراءة وتصوير فقط (`Read-Only Harvester & Live Capture`):**
+   - الغرض الأساسي لـ `ContentStudio` هو **قراءة باقي مشاريع المالك** (المجلدات المحلية: نصوص، توثيق، `git log`، صور، مخططات، PDF) و**تصوير شاشاتها الحية** (`live_url` عبر Playwright / Screen-Studio Walkthrough) لتحويلها أوتوماتيكياً إلى فيديوهات إعلانية وعلمية بتعليق صوتي مصري.
+   - **قيد الأمان الإلزامي:** الوصول للمشاريع الخارجية يكون **قراءة وتصوير فقط (`Read-Only`)** — ممنوع تعديل كود أو قواعد بيانات أي مشروع خارجي، وممنوع تضمين مسارات المالك الشخصية داخل Git (تُحفظ في `config/project_sources.local.json` المستبعد من Git).
 
 ---
 
@@ -75,7 +78,8 @@
 ## 4. سياسة التصميم والواجهة الرسومية (`studio-ui/`)
 - **واجهة رسومية كاملة شبيهة بـ CapCut** تعمل محلياً على `localhost:4000` (لا تحتاج تسجيل دخول ولا `auth.db`).
 - **الألوان المعتمدة:** `emerald / teal / amber / rose` على خلفية داكنة أنيقة (ممنوع `indigo / blue / violet` كألوان أساسية).
-- **نواة الكود المنقولة جاهزة في `studio-ui/_extracted_reference/`:** تحتوي على مكونات `ad-editor/` (`AssetRail`, `InspectorPanel`, `PipelinePanel`, `PreviewStage`, `TimelinePanel`, `DailyFactoryHub`) و11 مسار API — **ابنِ فوقها ولا تبدأ من الصفر!**
+- **مخزن Monorepo موحّد (`package.json` + `bun.lock` في الجذر):** `studio-ui` و`remotion-engine` يتشاركان مخزن `node_modules` واحد في الجذر (`809 MB`) مع الحفاظ على `node_modules/.remotion/chrome-headless-shell` أوفلاين (صفر إعادة تحميل لـ Chromium).
+- **أوامر التحقق الموحّدة من الجذر:** `bun run check:all` (`py_compile` + `tsc` للمحرك والواجهة) و`bun run build` (`next build`) و`bun run dev` (`localhost:4000` + `:4001`).
 - **إدارة الملفات والمخرجات:** كل مشروع محفوظ في `outputs/<brand>/<date>/<project_id>/` (سكريبت + صوت WAV/MP3 + فيديو MP4 + Social Kit).
 
 ---
