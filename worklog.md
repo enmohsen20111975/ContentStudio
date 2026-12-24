@@ -1,6 +1,7 @@
 # worklog.md — سجل العمل المستمر في ContentStudio
 
 > آخر تحديث: 2026-12-24 — **Wave 1: الاستوديو المتعدد البراندات (Multi-Brand Studio Core)** — مكتمل ومُدفع على `main`.
+> تحديث لاحق (نفس اليوم): **مصدر `studio-ui/` الكامل أصبح في المستودع** — كان مبنياً محلياً على لابتوب المالك فقط؛ الآن مُلتزم بالكامل مع إعادة تحقق نظيفة (تفاصيل في نهاية سجل Wave 1).
 
 ---
 
@@ -48,3 +49,19 @@
 ## سجل سابق
 - `2026-12-24` التأسيس الكامل والعزل عن `GLMinvestment` (bootstrap + Agent.md + HANDOFF).
 - `2026-12-24` إضافة MIT LICENSE وجعل مسار `lms` محمولاً للإصدار المفتوح.
+
+## التزام مصدر `studio-ui/` بالكامل في المستودع (2026-12-24)
+المخرج 3 (الواجهة) كان مُنجزاً ومدققاً على جهاز المالك لكن **مصدره لم يكن ملتزماً في المستودع** — فقط مكونات `_extracted_reference`. هذا الالتزام يضيف التطبيق الكامل أعلى تلك المراجع:
+
+- **البنية**: `package.json` (Next 14.2 + React 18.3 + `@remotion/player` 4.0 + `@xzdarcy/react-timeline-editor` 1.0 + Radix أساسيات + Tailwind 3.4 — **بلا أي تبعيات ثقيلة**: لا PyTorch ولا Playwright ولا Chromium) · `next.config.mjs` (بروكسي `/api/backend/*` → `:4001/api/*` + `/public/*` و`/studio-assets/*` → أصول المحرك + `/api/outputs/*` + الشعار) · `tailwind.config.ts` (ثيم داكن teal/emerald — Rule 30) · `tsconfig.json` (strict).
+- **مكتبات الواجهة** (`src/lib/`): `ad-project.ts` (إعادة تصدير أنواع المحرك حصراً — GenericAdReel/data-element-types/sketchShapes — بلا تعريف مزدوج + مساعدات الإنشاء والمعاينة) · `ad-editor-timeline.ts` (docToTimelineData + جلسات سحب بلا re-render) · `ad-autostoryboard.ts` (كابشن إيقاعي تقديري فقط) · `content-factory-storyboard.ts` (مشاهد موحّدة → مستند المحرر حرفياً — Rule 27) · `use-studio-pipeline.ts` (حالة خط الإنتاج + SSE + مؤشر VRAM كل 3 ثوان).
+- **مكونات ad-editor الخمسة منقولة حرفياً** مع توجيه الاستيراد العابر للمشروع إلى `remotion-engine/src` (PreviewStage → GenericAdReel، InspectorPanel → buildSketchPaths).
+- **غراء الاستوديو** (`src/components/studio/`): `StudioBar` (براند/مقاس/VRAM Meter حي بألوان emerald-amber-rose + سكريبت → صوت مصري → ريندر MP4 + إنتاج تلقائي كامل) · `StudioEditor` (تراجع/إعادة 60 خطوة + اختصارات Space/S/Delete/Ctrl+Z/Y/D + تقسيم عند المؤشر + سحب/تحجيم في المعاينة + رندر مسودة/فيديو/PNG عبر job+SSE بسجل حي) · `DailyFactoryHub` مكيَّف (جاهزية صادقة: خلفية/GPU/LMStudio/محرك الصوت + معاينة SceneReel حية بكل المقاسات + تعديل السكربت المنطوق + سجل مخرجات قابل للتنزيل + حزمة النشر + «فتح في المحرر اليدوي») + `DailyFactorySocialKitCard`.
+- **الصفحة**: تبويبان (مصنع اليوم / المحرر اليدوي) + فوتر ثابت أسفل الشاشة (`mt-auto` + safe-area) + RTL كامل `dir="rtl"` بلا تسجيل دخول.
+
+### التحقق (تشغيل فعلي في بيئة نظيفة)
+- `studio-ui`: `tsc --noEmit` صفر أخطاء + `next build` نجاح كامل وCSS كامل (بعد إصلاح كاش postcss بمسح `.next`).
+- `remotion-engine`: `tsc --noEmit` صفر أخطاء (مع symlink `node_modules` في بيئة الاختبار فقط — غير ملتزم).
+- `py_compile`: `backend/server.py` + `core/vram_baton.py` + `core/brand_registry.py` — نظيف.
+- اختبار حي: الخلفية `:4001` (health/vram/brands/assets/outputs) + الواجهة `:4000` (صفحة 200 + بروكسي `/api/backend/*` + شعار 1.35MB عبر `/public/*`).
+- ملاحظة: مولّد الخط الزمني `@xzdarcy/react-timeline-editor` مُثبَّت بإصدار `1.0.0` (آخر إصدار منشور على npm — المؤشر `^2.x` لا وجود له).
