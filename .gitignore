@@ -10,5 +10,7 @@ remotion-engine/node_modules
 remotion-engine/public/renders/
 studio-ui/.next/
 studio-ui/node_modules/
+studio-ui/tsconfig.tsbuildinfo
+*.tsbuildinfo
 .env
 .env.local
