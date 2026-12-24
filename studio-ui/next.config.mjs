@@ -1,6 +1,19 @@
+import path from 'path';
+import { fileURLToPath } from 'url';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
+  webpack(config) {
+    // توحيد نسخة remotion عبر المونوريبو حتى لا تُحمَّل نسختان (4.0.550 / 4.0.551) عند استيراد ../remotion-engine/src/*
+    config.resolve.alias = {
+      ...(config.resolve.alias || {}),
+      remotion: path.resolve(__dirname, 'node_modules/remotion'),
+    };
+    return config;
+  },
   async rewrites() {
     const backend = 'http://127.0.0.1:4001';
     return [

@@ -1,0 +1,18 @@
+{
+  "name": "contentstudio",
+  "version": "1.0.0",
+  "private": true,
+  "description": "ContentStudio — Unified Multi-Brand Local AI Video, Ads & Scientific Content Studio",
+  "workspaces": [
+    "studio-ui",
+    "remotion-engine"
+  ],
+  "scripts": {
+    "dev": "bash scripts/start_studio.sh",
+    "typecheck": "cd remotion-engine && ./node_modules/.bin/tsc --noEmit && cd ../studio-ui && ./node_modules/.bin/tsc --noEmit",
+    "build": "cd studio-ui && ./node_modules/.bin/next build",
+    "studio:remotion": "cd remotion-engine && ./node_modules/.bin/remotion studio",
+    "check:python": "python3 -m py_compile backend/server.py core/vram_baton.py core/brand_registry.py",
+    "check:all": "bun run check:python && bun run typecheck"
+  }
+}
