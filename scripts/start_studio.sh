@@ -45,23 +45,24 @@ else
     || { echo "❌ الخلفية لم ترتفع — راجع outputs/backend.log"; exit 1; }
 fi
 
-# ── 2) الواجهة على :4000 ──
-cd "$ROOT/studio-ui"
-if [ ! -d node_modules ]; then
+# ── 2) تبعيات الـ Monorepo الموحّدة في الجذر + الواجهة على :4000 ──
+if [ ! -d "$ROOT/node_modules" ]; then
   if command -v bun >/dev/null 2>&1; then
-    echo "⏳ تثبيت حزم الواجهة (مرة واحدة — bun install)…"
-    bun install --frozen-lockfile || bun install
+    echo "⏳ تثبيت حزم المشروع الموحّدة في الجذر (مرة واحدة — bun install)…"
+    bun install
   else
-    echo "⏳ تثبيت حزم الواجهة (مرة واحدة — npm install)…"
+    echo "⏳ تثبيت حزم المشروع الموحّدة في الجذر (مرة واحدة — npm install)…"
     npm install --no-audit --no-fund
   fi
 fi
+
+cd "$ROOT/studio-ui"
 
 if curl -s --max-time 2 http://127.0.0.1:4000 >/dev/null 2>&1; then
   echo "✅ الواجهة تعمل بالفعل على :4000"
 else
   echo "🚀 تشغيل واجهة الاستوديو (Next.js :4000)…"
-  nohup npm run dev > "$LOG_DIR/ui.log" 2>&1 &
+  nohup ./node_modules/.bin/next dev -p 4000 > "$LOG_DIR/ui.log" 2>&1 &
   echo $! > "$PIDS_FILE.ui"
   for _ in $(seq 1 45); do
     if curl -s --max-time 2 http://127.0.0.1:4000 >/dev/null 2>&1; then break; fi

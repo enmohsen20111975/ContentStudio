@@ -18,7 +18,7 @@
  *  - 60-minute timeout (long lessons) instead of the previous 3 minutes.
  */
 import { spawn } from 'child_process';
-import { readFileSync, existsSync } from 'fs';
+import { readFileSync, existsSync, readdirSync } from 'fs';
 import { cpus } from 'os';
 import { resolve, dirname } from 'path';
 import { fileURLToPath } from 'url';
@@ -93,16 +93,53 @@ if (overrides.length && KNOWN_DIMENSIONS[composition]) {
   }
 }
 
-const cmd = [
-  'npx', 'remotion', 'render',
-  'src/index.ts', composition,
-  outPath,
-  `--props=${propsPath}`,
-  `--concurrency=${concurrency}`,
-  '--codec=h264',
-  '--pixel-format=yuv420p',
-  ...overrides,
-];
+// اكتشاف Chrome Headless Shell المحلي في جذر المونوريبو لمنع أي إعادة تحميل غير مرغوبة
+function findLocalChrome() {
+  const bases = [
+    resolve(__dirname, '../node_modules/.remotion/chrome-headless-shell'),
+    resolve(__dirname, 'node_modules/.remotion/chrome-headless-shell'),
+  ];
+  for (const base of bases) {
+    if (!existsSync(base)) continue;
+    for (const ver of readdirSync(base)) {
+      const candidate = resolve(base, ver, 'linux64/chrome-headless-shell-linux64/chrome-headless-shell');
+      if (existsSync(candidate)) return candidate;
+    }
+  }
+  return null;
+}
+
+const localChrome = findLocalChrome();
+if (localChrome) {
+  overrides.push(`--browser-executable=${localChrome}`);
+}
+
+const localRemotionBin = [
+  resolve(__dirname, '../node_modules/.bin/remotion'),
+  resolve(__dirname, 'node_modules/.bin/remotion'),
+].find((p) => existsSync(p));
+
+const cmd = localRemotionBin
+  ? [
+      localRemotionBin, 'render',
+      'src/index.ts', composition,
+      outPath,
+      `--props=${propsPath}`,
+      `--concurrency=${concurrency}`,
+      '--codec=h264',
+      '--pixel-format=yuv420p',
+      ...overrides,
+    ]
+  : [
+      'npx', 'remotion', 'render',
+      'src/index.ts', composition,
+      outPath,
+      `--props=${propsPath}`,
+      `--concurrency=${concurrency}`,
+      '--codec=h264',
+      '--pixel-format=yuv420p',
+      ...overrides,
+    ];
 
 console.log(`🎬 Rendering ${composition} → ${outPath}`);
 console.log(`   Command: ${cmd.join(' ')}`);

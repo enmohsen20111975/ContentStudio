@@ -34,7 +34,6 @@
     ".next/types/**/*.ts"
   ],
   "exclude": [
-    "node_modules",
-    "_extracted_reference"
+    "node_modules"
   ]
 }

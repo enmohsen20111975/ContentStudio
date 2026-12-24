@@ -7,7 +7,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const nextConfig = {
   reactStrictMode: true,
   webpack(config) {
-    // توحيد نسخة remotion عبر المونوريبو حتى لا تُحمَّل نسختان (4.0.550 / 4.0.551) عند استيراد ../remotion-engine/src/*
+    // توحيد نسخة remotion من مخزن الـ Monorepo الموحّد (node_modules/.bun)
     config.resolve.alias = {
       ...(config.resolve.alias || {}),
       remotion: path.resolve(__dirname, 'node_modules/remotion'),

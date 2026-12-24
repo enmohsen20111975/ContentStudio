@@ -1,5 +1,5 @@
 {
-  "name": "contentstudio-ui",
+  "name": "@contentstudio/studio-ui",
   "version": "1.0.0",
   "private": true,
   "description": "ContentStudio — استوديو محتوى محلي متعدد البراندات (CapCut-ستايل داكن RTL) على :4000.",
@@ -15,7 +15,7 @@
     "@radix-ui/react-slider": "^1.2.1",
     "@radix-ui/react-slot": "^1.1.0",
     "@radix-ui/react-switch": "^1.1.1",
-    "@remotion/player": "^4.0.220",
+    "@remotion/player": "4.0.551",
     "@xzdarcy/react-timeline-editor": "1.0.0",
     "@xzdarcy/timeline-engine": "1.0.0",
     "class-variance-authority": "^0.7.1",
@@ -24,7 +24,7 @@
     "next": "14.2.21",
     "react": "18.3.1",
     "react-dom": "18.3.1",
-    "remotion": "^4.0.220",
+    "remotion": "4.0.551",
     "sonner": "^1.7.0",
     "tailwind-merge": "^2.5.4",
     "zod": "^3.23.8"
