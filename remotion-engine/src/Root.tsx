@@ -36,6 +36,80 @@ const sampleWin: WinningTradeReelProps = {
   logoUrl: LOGO,
 };
 
+// ── Wave 1 (ContentStudio): قوالب المقاسات الأفقية والمربعة ──────────────
+// المشاهد أدناه عيّنات معاينة في الاستوديو فقط (بنية جاهزة — بلا أي أرقام
+// سوق مختلقة). البيانات الحقيقية تُحقن عند الرندر من خط الإنتاج
+// (backend/server.py → render-props.json). كل القوالب تستخدم نفس حاوية
+// SceneReel عبر getAspectLayout() لتخطيط متجاوب حسب المقاس.
+const sceneReelMetadata = ({ props }: { props: SceneReelProps }) => ({
+  // المدة = مجموع durationSec للمشاهد × fps (نفس معادلة produce_ad.py).
+  durationInFrames:
+    props.durationInFrames
+    || Math.max(
+      30,
+      (props.scenes || []).reduce(
+        (sum, s) => sum + Math.max(Math.round((s.durationSec ?? 3) * 30), 1), 0,
+      ),
+    ),
+});
+
+const LECTURE_16X9_SAMPLE: SceneReelProps = {
+  scenes: [
+    { id: 'lec1', type: 'hook', effect: 'typewriter-subtitle', text: 'درس اليوم: كيف تعمل الأشياء من الداخل؟', durationSec: 3 },
+    { id: 'lec2', type: 'list', effect: 'animated-list', text: 'خريطة الدرس', data: [
+      { label: 'المفهوم الأساسي', value: 1 },
+      { label: 'مثال تطبيقي', value: 2 },
+      { label: 'خلاصة + تمرين', value: 3 },
+    ], durationSec: 4 },
+    { id: 'lec3', type: 'chart', effect: 'line-chart', text: 'تطور الفكرة خطوة بخطوة', data: [
+      { label: 'البداية', value: 10 }, { label: 'الخطوة 2', value: 35 },
+      { label: 'الخطوة 3', value: 55 }, { label: 'النهاية', value: 80 },
+    ], durationSec: 4 },
+    { id: 'lec4', type: 'cta', effect: 'end-card', text: 'تابع السلسلة كاملة', subtext: 'درس جديد في كل حلقة', durationSec: 3 },
+  ],
+  settings: { brandName: 'استوديو التعليم', palette: 'dark', font: 'cairo' },
+  subtitles: [],
+};
+
+const ENGINEERING_16X9_SAMPLE: SceneReelProps = {
+  scenes: [
+    { id: 'eng1', type: 'hook', effect: 'typewriter-subtitle', text: 'شرح هندسي: من الفكرة إلى المخطط التنفيذي', durationSec: 3 },
+    { id: 'eng2', type: 'comparison', effect: 'comparison-chart', text: 'قبل وبعد التحسين', data: [
+      { label: 'قبل', value: 40 }, { label: 'بعد', value: 85 },
+    ], durationSec: 3.5 },
+    { id: 'eng3', type: 'proof', effect: 'stat-counter', text: 'كفاءة النظام بعد التعديل', data: [
+      { label: 'الكفاءة ٪', value: 85 },
+    ], subtext: 'مثال توضيحي — الأرقام الحقيقية تُحقن من المشروع', durationSec: 3 },
+    { id: 'eng4', type: 'text', effect: 'text-highlight', text: 'المخططات والكول أوت تُرسم من بيانات المشروع الفعلية', durationSec: 3.5 },
+    { id: 'eng5', type: 'cta', effect: 'end-card', text: 'تواصل لتنفيذ مشروعك', subtext: 'استشارة هندسية متخصصة', durationSec: 3 },
+  ],
+  settings: { brandName: 'استوديو الهندسة', palette: 'dark', font: 'cairo' },
+  subtitles: [],
+};
+
+const WHITEBOARD_16X9_SAMPLE: SceneReelProps = {
+  scenes: [
+    { id: 'wb1', type: 'hook', effect: 'whiteboard-reveal', text: 'الدرس على السبورة: نظرة قبل البدء', durationSec: 4 },
+    { id: 'wb2', type: 'text', effect: 'whiteboard-reveal', text: 'الفكرة تُرسم خطوة بخطوة على السبورة', durationSec: 4.5 },
+    { id: 'wb3', type: 'quote', effect: 'quote-card', text: 'التعلم يتراكم مثل الخطوط على السبورة', subtext: 'قاعدة الجلسة', durationSec: 3 },
+    { id: 'wb4', type: 'cta', effect: 'end-card', text: 'الحصة القادمة: تطبيق عملي', subtext: 'اشترك في السلسلة', durationSec: 3 },
+  ],
+  settings: { brandName: 'سبورة الشرح', palette: 'light', font: 'cairo' },
+  subtitles: [],
+};
+
+const SQUARE_1X1_SAMPLE: SceneReelProps = {
+  scenes: [
+    { id: 'sq1', type: 'hook', effect: 'typewriter-subtitle', text: 'فكرة واحدة تكفي لمنشور اليوم', durationSec: 2.5 },
+    { id: 'sq2', type: 'proof', effect: 'stat-counter', text: 'الرقم اللي يوقف التمرير', data: [
+      { label: 'المؤشر', value: 0 },
+    ], subtext: 'يُحقن من بيانات البراند الحقيقية', durationSec: 2.5 },
+    { id: 'sq3', type: 'cta', effect: 'end-card', text: 'اقرأ المنشور كاملاً', subtext: 'الرابط في البايو', durationSec: 2.5 },
+  ],
+  settings: { brandName: 'استوديو المحتوى', palette: 'dark', font: 'cairo' },
+  subtitles: [],
+};
+
 export const RemotionRoot: React.FC = () => {
   return (
     <>
@@ -261,6 +335,47 @@ export const RemotionRoot: React.FC = () => {
           settings: { brandName: 'دليل الاستثمار', palette: 'dark' },
           subtitles: [],
         }}
+      />
+      {/* ── Wave 1 (ContentStudio): مقاسات 16:9 و 1:1 بنفس حاوية SceneReel ── */}
+      <Composition
+        id="LectureVideo16x9"
+        component={SceneReel}
+        durationInFrames={600}
+        fps={30}
+        width={1920}
+        height={1080}
+        calculateMetadata={sceneReelMetadata}
+        defaultProps={LECTURE_16X9_SAMPLE}
+      />
+      <Composition
+        id="EngineeringExplain16x9"
+        component={SceneReel}
+        durationInFrames={600}
+        fps={30}
+        width={1920}
+        height={1080}
+        calculateMetadata={sceneReelMetadata}
+        defaultProps={ENGINEERING_16X9_SAMPLE}
+      />
+      <Composition
+        id="WhiteboardLesson16x9"
+        component={SceneReel}
+        durationInFrames={600}
+        fps={30}
+        width={1920}
+        height={1080}
+        calculateMetadata={sceneReelMetadata}
+        defaultProps={WHITEBOARD_16X9_SAMPLE}
+      />
+      <Composition
+        id="SquarePost1x1"
+        component={SceneReel}
+        durationInFrames={240}
+        fps={30}
+        width={1080}
+        height={1080}
+        calculateMetadata={sceneReelMetadata}
+        defaultProps={SQUARE_1X1_SAMPLE}
       />
     </>
   );

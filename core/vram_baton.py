@@ -26,11 +26,15 @@ def load_config() -> Dict[str, Any]:
 
 
 def get_gpu_vram_mb() -> Dict[str, int]:
-    """Return {'used_mb', 'free_mb', 'total_mb'} via nvidia-smi."""
-    p = subprocess.run(
-        ["nvidia-smi", "--query-gpu=memory.used,memory.free,memory.total", "--format=csv,noheader,nounits"],
-        capture_output=True, text=True, timeout=10,
-    )
+    """Return {'used_mb', 'free_mb', 'total_mb'} via nvidia-smi.
+    Missing binary / GPU-less machine → -1s (documented sentinel — لا انهيار)."""
+    try:
+        p = subprocess.run(
+            ["nvidia-smi", "--query-gpu=memory.used,memory.free,memory.total", "--format=csv,noheader,nounits"],
+            capture_output=True, text=True, timeout=10,
+        )
+    except (FileNotFoundError, subprocess.TimeoutExpired):
+        return {"used_mb": -1, "free_mb": -1, "total_mb": -1}
     if p.returncode != 0 or not p.stdout.strip():
         return {"used_mb": -1, "free_mb": -1, "total_mb": -1}
     parts = [int(x.strip()) for x in p.stdout.strip().splitlines()[0].split(",")]

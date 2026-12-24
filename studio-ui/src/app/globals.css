@@ -1,0 +1,64 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/*
+ * globals.css — ثيم الاستوديو الداكن (CapCut-ستايل) + الأسطح الدلالية المشتركة.
+ * ألوان التأكيد: emerald/teal/amber/rose فقط (Rule 30 — بلا أزرق/بنفسجي).
+ * الأسطح ad-studio-* معرّفة هنا على مستوى التطبيق كله (SSOT للألوان) —
+ * timeline-dark.css (داخل مكونات ad-editor) يحمل تنسيق خط الزمن OSS فقط.
+ */
+:root {
+  --background: 240 10% 3.9%;
+  --foreground: 0 0% 98%;
+  --card: 240 10% 3.9%;
+  --card-foreground: 0 0% 98%;
+  --popover: 240 10% 3.9%;
+  --popover-foreground: 0 0% 98%;
+  --primary: 173 80% 40%;          /* teal-600 تقريباً */
+  --primary-foreground: 0 0% 100%;
+  --secondary: 240 3.7% 15.9%;
+  --secondary-foreground: 0 0% 98%;
+  --muted: 240 3.7% 15.9%;
+  --muted-foreground: 240 5% 64.9%;
+  --accent: 240 3.7% 15.9%;
+  --accent-foreground: 0 0% 98%;
+  --destructive: 349.7 89.2% 55.3%; /* rose-500 */
+  --destructive-foreground: 0 0% 98%;
+  --border: 240 3.7% 15.9%;
+  --input: 240 3.7% 15.9%;
+  --ring: 173 80% 40%;
+  --radius: 0.5rem;
+}
+
+* {
+  border-color: hsl(var(--border));
+}
+
+html {
+  color-scheme: dark;
+}
+
+body {
+  background-color: hsl(var(--background));
+  color: hsl(var(--foreground));
+  font-family: 'Cairo', 'Segoe UI', Tahoma, 'Noto Sans Arabic', system-ui, sans-serif;
+}
+
+/* شريط تمرير داكن أنيق */
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: #3f3f46; border-radius: 8px; }
+::-webkit-scrollbar-thumb:hover { background: #52525b; }
+
+.ad-studio-bg { background-color: #09090b; }
+.ad-studio-bg-soft { background-color: rgba(24, 24, 27, 0.8); }
+.ad-studio-surface { background-color: #18181b; }
+.ad-studio-surface-60 { background-color: rgba(24, 24, 27, 0.6); }
+.ad-studio-surface-50 { background-color: rgba(24, 24, 27, 0.5); }
+.ad-studio-surface-40 { background-color: rgba(24, 24, 27, 0.4); }
+.ad-studio-surface-30 { background-color: rgba(24, 24, 27, 0.3); }
+.ad-studio-bg, .ad-studio-bg-soft, .ad-studio-surface,
+.ad-studio-surface-60, .ad-studio-surface-50, .ad-studio-surface-40, .ad-studio-surface-30 {
+  color: #f4f4f5;
+}

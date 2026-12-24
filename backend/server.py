@@ -1,0 +1,1209 @@
+"""backend/server.py — ContentStudio Local Orchestrator (FastAPI, port 4001).
+=============================================================================
+واجهة خط الإنتاج المحلية لاستوديو ContentStudio — تشغّل كل شيء محلياً على
+لابتوب المالك (لا VPS ولا سحابة):
+
+  1) السكريبت     → VRAMBaton.chat_and_release() عبر LMStudio (gpt-oss-20b)
+  2) تفريغ الـ VRAM → lms unload --all + free_vram >= 6000 MiB (بروتوكول العصا)
+  3) الصوت المصري  → remotion-engine/generate_voiceover.py عبر .venv-gpu
+                     (Subprocess معزول — يفرّغ الكارت تلقائياً عند الانتهاء)
+  4) الريندر       → remotion-engine/render-reel.mjs (Remotion h264 yuv420p)
+
+بروتوكول عصا الـ VRAM إلزامي: ممنوع تشغيل LLM وTTS وRemotion في نفس اللحظة
+(8 GB VRAM على RTX 4000 Max-Q — CUDA OOM فوري لو خالف الترتيب).
+
+القواعد:
+  - Rule 20: Python هو العقل — كل قرارات خط الإنتاج من هنا.
+  - Rule 27: لا بيانات مختلقة — السكريبت يمر عبر حارس الأرقام الصارم
+    (core/content_factory/script_writer.validate_script_against_facts) وكل رقم
+    في النص يجب أن يكون موجوداً حرفياً في Fact Pack البراند (قراءة فقط).
+  - Rule 73: أسماء التأثيرات وأنواع المشاهد مطابقة حرفياً لمخطط scene.schema.ts.
+
+تشغيل: python3 backend/server.py  (أو scripts/start_studio.sh)
+"""
+from __future__ import annotations
+
+import asyncio
+import json
+import re
+import shutil
+import subprocess
+import sys
+import threading
+import uuid
+from datetime import datetime
+from pathlib import Path
+from typing import Any, Dict, List, Optional
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))            # core.* (vram_baton, brand_registry)
+sys.path.insert(0, str(ROOT / "core"))   # content_factory.script_writer
+
+from fastapi import FastAPI, File, HTTPException, UploadFile  # noqa: E402
+from fastapi.middleware.cors import CORSMiddleware  # noqa: E402
+from fastapi.responses import StreamingResponse  # noqa: E402
+from fastapi.staticfiles import StaticFiles  # noqa: E402
+from pydantic import BaseModel, Field  # noqa: E402
+
+from core.vram_baton import VRAMBaton, get_gpu_vram_mb, load_config  # noqa: E402
+from core.brand_registry import list_brands, load_brand_adapter  # noqa: E402
+from content_factory.script_writer import validate_script_against_facts  # noqa: E402
+
+CFG = load_config()
+OUTPUTS_DIR = ROOT / "outputs"
+UPLOADS_DIR = OUTPUTS_DIR / "uploads"
+REMOTION_DIR = ROOT / CFG["render"]["engine_dir"]
+PUBLIC_STUDIO_DIR = REMOTION_DIR / "public" / "studio"
+OUTPUTS_DIR.mkdir(parents=True, exist_ok=True)
+UPLOADS_DIR.mkdir(parents=True, exist_ok=True)
+PUBLIC_STUDIO_DIR.mkdir(parents=True, exist_ok=True)
+
+ALLOWED_IMAGE_EXT = {".png", ".jpg", ".jpeg", ".webp"}
+ALLOWED_AUDIO_EXT = {".mp3", ".wav", ".m4a", ".ogg"}
+MAX_UPLOAD_BYTES = 25 * 1024 * 1024  # صوت ≤ 25MB وصورة ≤ 8MB تُفحص لاحقاً بدقة
+
+# هاشتاغات تحريرية ثابتة لكل براند (نصوص هوية — ليست بيانات سوق — Rule 27)
+BRAND_HASHTAGS: Dict[str, str] = {
+    "invist_egx": "#البورصة_المصرية #دليل_الاستثمار #تحليل_أسواق",
+    "engineering": "#هندسة #شرح_هندسي #مشاريع",
+    "education": "#تعليم #درس #كبسولة_معرفية",
+}
+
+STUDIO_VERSION = "1.0.0"
+
+# ── عقود المشاهد — مطابقة حرفية لـ remotion-engine/src/schemas/scene.schema.ts (Rule 73)
+SCENE_TYPES = {
+    "hook", "chart", "proof", "text", "image", "screenshot",
+    "list", "comparison", "quote", "cta",
+}
+SCENE_EFFECTS = {
+    "line-chart", "area-chart", "donut-chart", "stat-counter", "comparison-chart",
+    "progress-bars", "ken-burns", "parallax-pan", "zoom-pulse",
+    "typewriter-subtitle", "text-highlight", "animated-list", "glitch-text",
+    "camera-shake", "cross-dissolve", "clock-wipe", "slide-wipe",
+    "lower-third", "end-card", "subscribe-reminder", "quote-card",
+    "whiteboard-reveal", "screenshot-frame",
+}
+DEFAULT_EFFECT_BY_TYPE = {
+    "hook": "typewriter-subtitle",
+    "chart": "line-chart",
+    "proof": "stat-counter",
+    "text": "text-highlight",
+    "image": "ken-burns",
+    "screenshot": "screenshot-frame",
+    "list": "animated-list",
+    "comparison": "comparison-chart",
+    "quote": "quote-card",
+    "cta": "end-card",
+}
+# أرقام بنية مسموح بها دائماً (عدّ الكلمات/النقاط — ليست بيانات سوق)
+STRUCTURAL_COUNTS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 15, 20, 25, 30, 45, 60, 90, 100]
+
+FORMAT_DIMENSIONS = {
+    "9:16": {"width": 1080, "height": 1920},
+    "16:9": {"width": 1920, "height": 1080},
+    "1:1": {"width": 1080, "height": 1080},
+}
+ASPECT_FACT_FORMAT = {"9:16": "daily_recap", "16:9": "lecture_16_9", "1:1": "daily_recap"}
+
+
+def pick_composition(brand_id: str, aspect: str, scenes: List[Dict[str, Any]]) -> str:
+    """يختار تركيبة الرندر حسب المقاس والبراند ومحتوى المشاهد.
+
+    9:16 → SceneReel (التركيبة الرأسية الأصلية).
+    1:1  → SquarePost1x1.
+    16:9 → WhiteboardLesson16x9 لو المشاهد سبورة، EngineeringExplain16x9
+           لبراند الهندسة، وإلا LectureVideo16x9 (الدروس العلمية).
+    """
+    if aspect == "9:16":
+        return "SceneReel"
+    if aspect == "1:1":
+        return "SquarePost1x1"
+    if any((s.get("effect") or "") == "whiteboard-reveal" for s in scenes):
+        return "WhiteboardLesson16x9"
+    if brand_id == "engineering":
+        return "EngineeringExplain16x9"
+    return "LectureVideo16x9"
+
+
+# ═══════════════════════════════ عصا الـ VRAM (حالة حية) ═══════════════════════════════
+
+class BatonState:
+    """حالة بروتوكول عصا الـ VRAM الحالية — تغذي مؤشر الواجهة الحي."""
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self.stage = "idle"          # idle | llm | unloading | tts | rendering
+        self.job_id: Optional[str] = None
+        self.updated_at = datetime.now().isoformat()
+
+    def set(self, stage: str, job_id: Optional[str] = None) -> None:
+        with self._lock:
+            self.stage = stage
+            if job_id is not None:
+                self.job_id = job_id
+            if stage == "idle":
+                self.job_id = None
+            self.updated_at = datetime.now().isoformat()
+
+    def snapshot(self) -> Dict[str, Any]:
+        with self._lock:
+            return {
+                "stage": self.stage,
+                "job_id": self.job_id,
+                "updated_at": self.updated_at,
+            }
+
+
+BATON = BatonState()
+_baton = VRAMBaton(CFG)
+
+
+# ═══════════════════════════════ إدارة المهام + SSE ═══════════════════════════════
+
+class Job:
+    """مهمة خط إنتاج مع سجل أحداث حي يُبَث عبر SSE."""
+
+    def __init__(self, job_id: str, kind: str) -> None:
+        self.id = job_id
+        self.kind = kind
+        self.status = "running"      # running | done | error
+        self.stage = "queued"
+        self.result: Dict[str, Any] = {}
+        self.error: Optional[str] = None
+        self.created_at = datetime.now().isoformat()
+        self._events: List[Dict[str, Any]] = []
+        self._lock = threading.Lock()
+        self._thread: Optional[threading.Thread] = None
+
+    def emit(self, stage: str, message_ar: str = "", pct: Optional[int] = None,
+             data: Optional[Dict[str, Any]] = None, kind: str = "stage") -> None:
+        ev: Dict[str, Any] = {
+            "type": kind, "stage": stage, "message_ar": message_ar,
+            "pct": pct, "ts": datetime.now().isoformat(),
+        }
+        if data:
+            ev["data"] = data
+        with self._lock:
+            self.stage = stage
+            self._events.append(ev)
+
+    def events_since(self, index: int) -> List[Dict[str, Any]]:
+        with self._lock:
+            return self._events[index:]
+
+    def finish(self, result: Dict[str, Any]) -> None:
+        with self._lock:
+            self.status = "done"
+            self.result = result
+            self._events.append({
+                "type": "done", "stage": self.stage, "message_ar": "اكتملت المهمة",
+                "pct": 100, "ts": datetime.now().isoformat(), "data": result,
+            })
+
+    def fail(self, message_ar: str) -> None:
+        with self._lock:
+            self.status = "error"
+            self.error = message_ar
+            self._events.append({
+                "type": "error", "stage": self.stage, "message_ar": message_ar,
+                "pct": None, "ts": datetime.now().isoformat(),
+            })
+
+
+JOBS: Dict[str, Job] = {}
+JOBS_LOCK = threading.Lock()
+
+
+def start_job(kind: str, fn) -> Job:
+    """يشغّل fn(job) في خيط منفصل ويسجّل المهمة فوراً (يعيد Job قبل البدء)."""
+    job_id = uuid.uuid4().hex[:12]
+    job = Job(job_id, kind)
+    with JOBS_LOCK:
+        JOBS[job_id] = job
+        # تنظيف بسيط: آخر 40 مهمة فقط
+        if len(JOBS) > 40:
+            old_done = [k for k, v in JOBS.items() if v.status in ("done", "error")]
+            for old_id in old_done[: len(old_done) - (40 - len(JOBS))]:
+                JOBS.pop(old_id, None)
+
+    def runner() -> None:
+        try:
+            result = fn(job)
+            job.finish(result or {})
+        except Exception as exc:  # noqa: BLE001 — خطأ واحد واضح على الحد
+            job.fail(f"{type(exc).__name__}: {exc}")
+        finally:
+            BATON.set("idle")
+
+    job._thread = threading.Thread(target=runner, name=f"job-{job_id}", daemon=True)
+    job._thread.start()
+    return job
+
+
+async def job_events_stream(job: Job):
+    """SSE — يبث أحداث المهمة لحظة بلحظة ثم يغلق عند الانتهاء."""
+    index = 0
+    while True:
+        events = job.events_since(index)
+        index += len(events)
+        for ev in events:
+            yield f"data: {json.dumps(ev, ensure_ascii=False)}\n\n"
+        if job.status in ("done", "error") and not events:
+            yield f"data: {json.dumps({'type': 'close', 'status': job.status}, ensure_ascii=False)}\n\n"
+            return
+        await asyncio.sleep(0.4)
+
+
+# ═══════════════════════════════ Fact Pack + حارس الأرقام ═══════════════════════════════
+
+def fetch_fact_pack(brand: Dict[str, Any], aspect: str, topic: str) -> Dict[str, Any]:
+    """Fact Pack قراءة فقط من محوّل البراند (Rule 27 — مصدر الأرقام الوحيد)."""
+    fmt = ASPECT_FACT_FORMAT.get(aspect, "daily_recap")
+    adapter = load_brand_adapter(brand["id"])
+    try:
+        return adapter.fetch_fact_pack(format_id=fmt, topic=topic)
+    except TypeError:
+        # محولات المصادر المحلية (engineering/education) بتوقيع مختلف
+        return adapter.fetch_fact_pack(topic=topic, format_id=fmt)
+
+
+def guard_pack(fact_pack: Dict[str, Any]) -> Dict[str, Any]:
+    """يضيف أرقام العدّ البنيوية (1..100) إلى الحزمة قبل الحارس — ليست بيانات سوق."""
+    pack = dict(fact_pack or {})
+    pack["structural_counts"] = list(STRUCTURAL_COUNTS)
+    return pack
+
+
+def _truncate_for_prompt(pack: Dict[str, Any], depth: int = 0) -> Dict[str, Any]:
+    """يقلص الحزمة للبرومبت: شموع/قوائم طويلة تُختصر (الأحدث/الأولى فقط)."""
+    if depth > 4 or not isinstance(pack, dict):
+        return pack
+    out: Dict[str, Any] = {}
+    for k, v in pack.items():
+        if k in {"candles", "candlesticks"} and isinstance(v, list):
+            out[k] = v[-20:]
+        elif isinstance(v, list) and len(v) > 10:
+            out[k] = v[:10]
+        elif isinstance(v, dict):
+            out[k] = _truncate_for_prompt(v, depth + 1)
+        else:
+            out[k] = v
+    return out
+
+
+def _extract_json(text: str) -> Optional[Dict[str, Any]]:
+    """يستخرج أول كائن JSON من رد النموذج (يتحمّل fences ونصاً زائداً)."""
+    if not text:
+        return None
+    cleaned = re.sub(r"```(?:json)?", "", text).strip()
+    start = cleaned.find("{")
+    if start < 0:
+        return None
+    depth = 0
+    in_str = False
+    esc = False
+    for i in range(start, len(cleaned)):
+        ch = cleaned[i]
+        if in_str:
+            if esc:
+                esc = False
+            elif ch == "\\":
+                esc = True
+            elif ch == '"':
+                in_str = False
+            continue
+        if ch == '"':
+            in_str = True
+        elif ch == "{":
+            depth += 1
+        elif ch == "}":
+            depth -= 1
+            if depth == 0:
+                candidate = cleaned[start:i + 1]
+                try:
+                    parsed = json.loads(candidate)
+                    return parsed if isinstance(parsed, dict) else None
+                except json.JSONDecodeError:
+                    return None
+    return None
+
+
+def _normalize_scenes(raw_scenes: Any) -> tuple[List[Dict[str, Any]], List[str]]:
+    """تنظيف مشاهد النموذج: معرّفات scN، أنواع/تأثيرات معروفة، مدد منطقية.
+    يعيد (scenes, warnings[]) — الحذف الصريح بدل التخمين (Rule 27)."""
+    warnings: List[str] = []
+    scenes: List[Dict[str, Any]] = []
+    if not isinstance(raw_scenes, list) or not raw_scenes:
+        raise ValueError("النموذج أعاد قائمة مشاهد فارغة — أعد المحاولة بموضوع أوضح")
+    for i, raw in enumerate(raw_scenes[:40], start=1):
+        if not isinstance(raw, dict):
+            warnings.append(f"مشهد {i} تجاهل (ليس كائناً)")
+            continue
+        stype = str(raw.get("type") or "text").strip()
+        if stype == "screenshot":
+            # screenshot يحتاج مواصفة التقاط من Playwright — غير مدعوم في خط الواجهة
+            stype = "image"
+        if stype not in SCENE_TYPES:
+            warnings.append(f"مشهد {i}: نوع غير معروف '{stype}' → text")
+            stype = "text"
+        effect = str(raw.get("effect") or "").strip()
+        if effect and effect not in SCENE_EFFECTS:
+            warnings.append(f"مشهد {i}: تأثير غير معروف '{effect}' → الافتراضي")
+            effect = ""
+        if not effect:
+            effect = DEFAULT_EFFECT_BY_TYPE[stype]
+        try:
+            dur = float(raw.get("durationSec") or 3.0)
+        except (TypeError, ValueError):
+            dur = 3.0
+        dur = max(1.5, min(15.0, dur))
+        data: List[Dict[str, Any]] = []
+        for d in (raw.get("data") or [])[:20]:
+            if isinstance(d, dict) and str(d.get("label") or "").strip():
+                try:
+                    value = float(d.get("value"))
+                except (TypeError, ValueError):
+                    continue  # قيمة غير رقمية تُحذف — لا ملفّق
+                data.append({"label": str(d["label"])[:40], "value": value})
+        scene: Dict[str, Any] = {
+            "id": f"sc{i}", "type": stype, "effect": effect, "durationSec": round(dur, 1),
+        }
+        if raw.get("text"):
+            scene["text"] = str(raw["text"])[:300]
+        if raw.get("subtext"):
+            scene["subtext"] = str(raw["subtext"])[:500]
+        if data:
+            scene["data"] = data
+        if raw.get("image"):
+            scene["image"] = str(raw["image"])[:500]
+        scenes.append(scene)
+    if not scenes:
+        raise ValueError("لا مشاهد صالحة في رد النموذج — أعد المحاولة")
+    return scenes, warnings
+
+
+def _all_text_of(scenes: List[Dict[str, Any]], narration: str) -> str:
+    parts = [narration]
+    for s in scenes:
+        parts.append(str(s.get("text") or ""))
+        parts.append(str(s.get("subtext") or ""))
+    return "\n".join(parts)
+
+
+# ═══════════════════════════════ خطوات خط الإنتاج ═══════════════════════════════
+
+def _brand_map() -> Dict[str, Dict[str, Any]]:
+    return {b["id"]: b for b in list_brands()}
+
+
+def _new_project_dir(brand_id: str) -> tuple[str, Path]:
+    today = datetime.now().strftime("%Y-%m-%d")
+    project_id = f"{brand_id}_{datetime.now().strftime('%H%M%S')}_{uuid.uuid4().hex[:6]}"
+    pdir = OUTPUTS_DIR / brand_id / today / project_id
+    pdir.mkdir(parents=True, exist_ok=True)
+    return project_id, pdir
+
+
+def _save_project(pdir: Path, payload: Dict[str, Any]) -> None:
+    (pdir / "project.json").write_text(
+        json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+    (pdir / "scenes.json").write_text(
+        json.dumps({"scenes": payload.get("scenes", [])}, ensure_ascii=False, indent=2),
+        encoding="utf-8")
+
+
+def _build_social_kit(brand: Dict[str, Any], aspect: str, topic: str, title: str) -> Dict[str, str]:
+    """حزمة النشر — نصوص تحريرية من إعدادات البراند حصراً (Rule 27: لا بيانات مختلقة)."""
+    cta = str(brand.get("default_cta") or "").strip()
+    disclaimer = str(brand.get("disclaimer_ar") or "").strip()
+    website = str(brand.get("website") or "").strip()
+    caption_parts = [t for t in [title, topic, cta, disclaimer] if t]
+    pinned_parts = [t for t in [website, disclaimer] if t]
+    return {
+        "title": title or topic,
+        "caption": "\n\n".join(caption_parts),
+        "hashtags": BRAND_HASHTAGS.get(str(brand.get("id")), "#ContentStudio"),
+        "pinned_comment": "\n".join(pinned_parts),
+        "format": aspect,
+        "market": str(brand.get("id") or ""),
+    }
+
+
+def _compose_project(project_id: str, pdir: Path, brand_id: str, aspect: str,
+                     topic: str, brief: str, script: Dict[str, Any]) -> Dict[str, Any]:
+    brands = _brand_map()
+    brand = brands.get(brand_id, {})
+    scenes = script["scenes"]
+    return {
+        "project_id": project_id,
+        "brand_id": brand_id,
+        "brand_name_ar": brand.get("name_ar"),
+        "aspect": aspect,
+        "topic": topic,
+        "brief": brief,
+        "title": script["title"],
+        "narration_script": script["narration_script"],
+        "scenes": scenes,
+        "warnings": script.get("warnings", []),
+        "model": script.get("model"),
+        "fact_pack_available": script.get("fact_pack_available", False),
+        "voice": "habibi-eg",
+        "palette": "dark",
+        "composition": pick_composition(brand_id, aspect, scenes),
+        "social_kit": _build_social_kit(brand, aspect, topic, script["title"]),
+        "files": {},
+        "subtitles": [],
+        "created_at": datetime.now().isoformat(),
+        "updated_at": datetime.now().isoformat(),
+        "rel_dir": f"{brand_id}/{pdir.parent.name}/{project_id}",
+    }
+
+
+def load_project_payload(project_id: str) -> Dict[str, Any]:
+    """يجد project.json بالمعرّف داخل شجرة outputs (براند/تاريخ/معرّف)."""
+    hits = sorted(OUTPUTS_DIR.glob(f"*/*/{project_id}/project.json"))
+    if not hits:
+        raise HTTPException(status_code=404, detail=f"المشروع غير موجود: {project_id}")
+    pdir = hits[0].parent
+    project = json.loads(pdir.joinpath("project.json").read_text(encoding="utf-8"))
+    project["dir"] = str(pdir)
+    project["rel_dir"] = f"{pdir.parent.parent.name}/{pdir.parent.name}/{project_id}"
+    return project
+
+
+def run_script_stage(brand_id: str, aspect: str, topic: str, brief: str,
+                     model: Optional[str] = None, job: Optional[Job] = None) -> Dict[str, Any]:
+    """المرحلة 1 — العقل: سكريبت + مشاهد موحدة عبر VRAMBaton (gpt-oss-20b)."""
+    brands = _brand_map()
+    brand = brands.get(brand_id)
+    if not brand:
+        raise ValueError(f"براند غير معروف: '{brand_id}' — المسموح: {sorted(brands)}")
+    dims = FORMAT_DIMENSIONS.get(aspect)
+    if not dims:
+        raise ValueError(f"مقاس غير مدعوم: '{aspect}' — المسموح: 9:16 / 16:9 / 1:1")
+
+    if job:
+        job.emit("llm", "جلب Fact Pack من محوّل البراند (قراءة فقط)…", 5)
+    fact_pack = fetch_fact_pack(brand, aspect, topic)
+
+    if job:
+        job.emit("llm",
+                 f"تحميل النموذج وتوليد السكريبت عبر {CFG['lmstudio']['default_script_model']}…", 12)
+    BATON.set("llm")
+
+    # أرقام البنية مسموحة دائماً؛ بقية الأرقام من الحزمة حصراً (Rule 27)
+    allowed_pack = guard_pack(fact_pack)
+    pack_for_prompt = _truncate_for_prompt(fact_pack)
+    pack_available = bool(fact_pack.get("available"))
+    no_numbers_rule = "" if pack_available else (
+        "\nمهم جداً: Fact Pack غير متاح الآن — ممنوع نهائياً ذكر أي رقم أو سعر أو نسبة أو تاريخ. "
+        "اكتب محتوى نوعياً فقط (بدون أي أرقام مطلقاً) ومشاهد data فارغة."
+    )
+
+    system_prompt = (
+        "أنت كاتب سكربتات إعلانية وتعليمية بالعامية المصرية لاستوديو إنتاج فيديو محلي.\n"
+        "قواعد صارمة غير قابلة للتفاوض:\n"
+        "1) ممنوع تختلق أي رقم أو سعر أو نسبة أو تاريخ — كل رقم لازم يكون موجود حرفياً في FACT_PACK.\n"
+        "2) ممنوع كلمات لاتينية غير موجودة في FACT_PACK (رموز مثل EGX مسموحة فقط لو موجودة).\n"
+        "3) عامية مصرية طبيعية صالحة للنطق بصوت Habibi-TTS (جمل قصيرة واضحة).\n"
+        "4) ردّك JSON واحد صالح فقط — بدون أي شرح خارج JSON وبدون علامات ```.\n"
+        "مخطط JSON المطلوب:\n"
+        '{"title": "عنوان قصير جذاب", "narration_script": "النص الكامل اللي هيتقرأ صوتياً", '
+        '"scenes": [{"id": "sc1", "type": "hook|chart|proof|text|image|list|comparison|quote|cta", '
+        '"effect": "اسم التأثير", "text": "نص المشهد", "subtext": "نص ثانوي اختياري", '
+        '"data": [{"label": "وصف", "value": 0}], "durationSec": 3}]}\n'
+        f"التأثيرات المسموحة: {', '.join(sorted(SCENE_EFFECTS))}"
+    )
+    user_prompt = (
+        f"البراند: {brand.get('name_ar')} (معرّف: {brand_id})\n"
+        f"اللهجة: {brand.get('dialect')} | المقاس المستهدف: {aspect} "
+        f"({dims['width']}×{dims['height']} على 30fps)\n"
+        + ("المقاس " + aspect + " يعني: " + {
+            "9:16": "ريلز قصير ومكثف (12-20 ثانية إجمالاً، 4-6 مشاهد)",
+            "16:9": "درس أو شرح علمي (45-90 ثانية، 6-10 مشاهد)",
+            "1:1": "منشور مربع قصير (10-15 ثانية، 3-4 مشاهد)",
+           }[aspect] + "\n")
+        + f"الموضوع: {topic}\n"
+        + (f"تفاصيل إضافية من المستخدم: {brief}\n" if brief else "")
+        + f"دعوة الإجراء المعتمدة للبراند: {brand.get('default_cta')}\n"
+        + f"إخلاء المسؤولية المعتمد: {brand.get('disclaimer_ar')}\n"
+        + "أضف مشهد cta أخير يستخدم دعوة الإجراء أعلاه حرفياً.\n"
+        + no_numbers_rule
+        + "\nFACT_PACK (المرجع الوحيد للأرقام — Rule 27):\n"
+        + json.dumps(pack_for_prompt, ensure_ascii=False)
+    )
+
+    messages = [{"role": "system", "content": system_prompt},
+                {"role": "user", "content": user_prompt}]
+    used_model = model or CFG["lmstudio"]["default_script_model"]
+    chat = _baton.chat_and_release(messages, model=used_model, temperature=0.65, max_tokens=1800)
+    content = chat.get("content") or ""
+    parsed = _extract_json(content)
+    if not parsed:
+        raise ValueError("رد النموذج لا يحتوي JSON صالحاً — أعد المحاولة أو وضّح الموضوع")
+    title = str(parsed.get("title") or topic).strip()[:120] or topic
+    narration = str(parsed.get("narration_script") or "").strip()
+    scenes, warnings = _normalize_scenes(parsed.get("scenes"))
+
+    if not narration:
+        # من نصوص المشاهد نفسها (لا اختلاق — Rule 27)
+        narration = " ".join(str(s.get("text") or "") for s in scenes if s.get("text")).strip()
+
+    # حارس الأرقام — محاولة تصحيح واحدة ثم رفض صريح
+    ok, violations = validate_script_against_facts(_all_text_of(scenes, narration), allowed_pack)
+    if not ok and violations:
+        if job:
+            job.emit("llm", "الحارس رصد أرقاماً خارج Fact Pack — إعادة تصحيح للنموذج…", 25)
+        fix_user = (
+            "الرد السابق فيه أرقام/رموز غير موجودة في FACT_PACK (ممنوع — Rule 27):\n"
+            + "\n".join(f"- {v}" for v in violations[:20])
+            + "\nأعد إخراج نفس JSON معدّلاً: احذف كل رقم غير موجود في FACT_PACK أو استبدله بصياغة "
+            "نوعية بدون أرقام. أعد نفس المخطط بالحرف بدون أي شرح خارج JSON."
+        )
+        chat2 = _baton.chat_and_release(
+            [messages[0], {"role": "user", "content": user_prompt + "\n\n" + fix_user}],
+            model=used_model, temperature=0.5, max_tokens=1800)
+        parsed2 = _extract_json(chat2.get("content") or "")
+        if parsed2:
+            title = str(parsed2.get("title") or title).strip()[:120] or title
+            narration = str(parsed2.get("narration_script") or narration).strip() or narration
+            scenes, warnings2 = _normalize_scenes(parsed2.get("scenes"))
+            warnings = warnings + warnings2
+        ok, violations = validate_script_against_facts(_all_text_of(scenes, narration), allowed_pack)
+        if not ok:
+            raise ValueError(
+                "حارس الأرقام رفض السكريبت بعد التصحيح — أرقام غير موجودة في Fact Pack: "
+                + ", ".join(violations[:10]))
+
+    return {
+        "title": title,
+        "narration_script": narration,
+        "scenes": scenes,
+        "warnings": warnings,
+        "model": chat.get("model", used_model),
+        "elapsed_sec": chat.get("elapsed_sec"),
+        "fact_pack_available": pack_available,
+        "vram_after": get_gpu_vram_mb(),
+    }
+
+
+def ensure_vram_for_tts(job: Optional[Job] = None) -> Dict[str, int]:
+    """المرحلة 2أ — تفريغ الـ LLM والتأكد من free >= 6000 MiB قبل Habibi-TTS."""
+    if job:
+        job.emit("unloading", "تفريغ كل نماذج LMStudio من الـ VRAM…", 45)
+    BATON.set("unloading")
+    vram = _baton.unload_all_llms()
+    min_free = int(CFG["vram_baton"]["min_free_vram_mb_for_tts"])
+    if 0 <= vram["free_mb"] < min_free:
+        raise RuntimeError(
+            f"الـ VRAM غير كافية للتوليد الصوتي: {vram['free_mb']} MiB متاحة والمطلوب {min_free} MiB — "
+            "أغلق النماذج الثقيلة ثم أعد المحاولة (لا نجبر الكارت — حماية من CUDA OOM)")
+    if vram["free_mb"] < 0 and job:
+        job.emit("unloading", "تحذير: nvidia-smi غير متاح — لا يمكن التحقق من الـ VRAM", 45)
+    return vram
+
+
+def run_voice_stage(project_id: str, text: str, voice: str,
+                    job: Optional[Job] = None) -> Dict[str, Any]:
+    """المرحلة 2ب — Habibi-TTS EGY عبر .venv-gpu كـ Subprocess معزول."""
+    project = load_project_payload(project_id)
+    pdir = Path(project["dir"])
+    out_mp3 = pdir / "voiceover.mp3"
+    if not text.strip():
+        raise ValueError("لا يوجد نص تعليق صوتي — اكتب السكريبت أو ولّده أولاً")
+
+    ensure_vram_for_tts(job)
+    if job:
+        job.emit("tts", f"توليد الصوت المصري ({voice}) — يستغرق نحو 20 ثانية…", 55)
+    BATON.set("tts")
+
+    venv_python = (ROOT / CFG["tts"]["venv_python"]).resolve()
+    if not venv_python.exists():
+        raise RuntimeError(
+            f"بيئة الصوت غير موجودة: {venv_python} — ثبّت .venv-gpu أولاً "
+            "(لا تحويل تلقائي إلى محرك آخر — صوت المالك المعتمد فقط)")
+    cmd = [str(venv_python), "generate_voiceover.py",
+           "--text", text, "--voice", voice, "--out", str(out_mp3)]
+    try:
+        proc = subprocess.run(cmd, cwd=str(REMOTION_DIR), capture_output=True,
+                              text=True, timeout=1800)
+    except subprocess.TimeoutExpired as exc:
+        raise RuntimeError("انتهت مهلة توليد الصوت (30 دقيقة) — النص طويل جداً") from exc
+    if proc.returncode != 0 or not out_mp3.exists():
+        tail = ((proc.stderr or "") + (proc.stdout or ""))[-500:]
+        raise RuntimeError(f"فشل توليد الصوت (exit {proc.returncode}): {tail}")
+
+    # stdout ينتهي بكائن JSON النتيجة (التفاصيل على stderr)
+    voice_meta: Dict[str, Any] = {}
+    for line in reversed((proc.stdout or "").splitlines()):
+        line = line.strip()
+        if line.startswith("{"):
+            try:
+                voice_meta = json.loads(line)
+                break
+            except json.JSONDecodeError:
+                continue
+    subtitles = voice_meta.get("subtitles") or []
+    duration = float(voice_meta.get("duration_sec") or 0.0)
+    engine = str(voice_meta.get("engine") or "habibi-tts (EGY)")
+
+    # انسخ الصوت إلى public/studio/<pid> ليعبره Remotion staticFile + معاينة الواجهة
+    pub_dst = PUBLIC_STUDIO_DIR / project_id
+    pub_dst.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(out_mp3, pub_dst / "voiceover.mp3")
+
+    project["narration_script"] = text
+    project["voice"] = voice
+    project["files"]["voiceover"] = "voiceover.mp3"
+    project["files"]["voiceover_public"] = f"studio/{project_id}/voiceover.mp3"
+    project["subtitles"] = subtitles
+    project["voiceover_duration_sec"] = duration
+    project["voice_engine"] = engine
+    project["updated_at"] = datetime.now().isoformat()
+    _save_project(pdir, project)
+
+    return {
+        "audio_url": f"/api/outputs/{project['rel_dir']}/voiceover.mp3",
+        "subtitles": subtitles,
+        "duration_sec": duration,
+        "engine": engine,
+        "vram": get_gpu_vram_mb(),
+    }
+
+
+def run_render_stage(project_id: str, aspect: Optional[str], composition: Optional[str],
+                     job: Optional[Job] = None) -> Dict[str, Any]:
+    """المرحلة 3 — Remotion render عبر render-reel.mjs (h264 yuv420p)."""
+    project = load_project_payload(project_id)
+    pdir = Path(project["dir"])
+    scenes = project.get("scenes") or []
+    if not scenes:
+        raise ValueError("لا مشاهد في المشروع — ولّد السكريبت أولاً")
+    aspect = aspect or project.get("aspect") or "9:16"
+    comp = composition or project.get("composition") or pick_composition(
+        project["brand_id"], aspect, scenes)
+
+    if job:
+        job.emit("rendering", f"تجهيز Props ورندر {comp}…", 70)
+    BATON.set("rendering")
+
+    settings: Dict[str, Any] = {
+        "brandName": project.get("brand_name_ar") or project.get("title") or "",
+        "palette": project.get("palette") or "dark",
+        "font": "cairo",
+        "logoUrl": "logo-square.png",
+    }
+    props: Dict[str, Any] = {
+        "scenes": scenes,
+        "settings": settings,
+        "subtitles": project.get("subtitles") or [],
+    }
+    # مدة الرندر = مجموع المشاهد، وتُمدَّد لتغطية الصوت لو أطول (voice-last آمن)
+    fps = 30
+    scene_frames = sum(max(round((s.get("durationSec") or 3) * fps), 1) for s in scenes)
+    voice_dur = float(project.get("voiceover_duration_sec") or 0)
+    total_frames = max(scene_frames, int(voice_dur * fps) + fps) if voice_dur > 0 else scene_frames
+    props["durationInFrames"] = total_frames
+    if project.get("files", {}).get("voiceover_public"):
+        props["voiceoverUrl"] = project["files"]["voiceover_public"]
+
+    props_path = pdir / "render-props.json"
+    props_path.write_text(json.dumps(props, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    out_mp4 = pdir / "render.mp4"
+    cmd = ["node", "render-reel.mjs", "--composition", comp,
+           "--props", str(props_path), "--out", str(out_mp4)]
+    proc = subprocess.Popen(cmd, cwd=str(REMOTION_DIR), stdout=subprocess.PIPE,
+                            stderr=subprocess.STDOUT, text=True, bufsize=1)
+    assert proc.stdout is not None
+    for line in proc.stdout:
+        line = line.rstrip()
+        if not line:
+            continue
+        if job:
+            job.emit("rendering", line[:300], 75, {"log": True}, kind="log")
+    code = proc.wait(timeout=3900)
+    if code != 0 or not out_mp4.exists() or out_mp4.stat().st_size < 50_000:
+        raise RuntimeError(f"فشل الرندر (exit {code}) — راجع سجل الرندر في الأحداث")
+
+    project["files"]["mp4"] = "render.mp4"
+    project["composition"] = comp
+    project["updated_at"] = datetime.now().isoformat()
+    _save_project(pdir, project)
+
+    return {
+        "mp4_url": f"/api/outputs/{project['rel_dir']}/render.mp4",
+        "composition": comp,
+        "size_bytes": out_mp4.stat().st_size,
+        "duration_frames": total_frames,
+    }
+
+
+def run_auto_pipeline(payload: Dict[str, Any], job: Job) -> Dict[str, Any]:
+    """الخط الكامل: سكريبت → (اعتماد تلقائي) → تفريغ VRAM → صوت → رندر."""
+    brand_id = payload["brand_id"]
+    aspect = payload["aspect"]
+    topic = payload["topic"]
+    result: Dict[str, Any] = {"brand_id": brand_id, "aspect": aspect, "topic": topic}
+
+    script = run_script_stage(brand_id, aspect, topic, payload.get("brief", ""),
+                              model=payload.get("model"), job=job)
+    result.update(script)
+
+    project_id, pdir = _new_project_dir(brand_id)
+    project = _compose_project(project_id, pdir, brand_id, aspect, topic,
+                               payload.get("brief", ""), script)
+    _save_project(pdir, project)
+    result["project_id"] = project_id
+
+    if not payload.get("auto_approve", True):
+        # توقف لمراجعة المالك — الصوت آخر خطوة بعد اعتماد السكريبت
+        result["needs_approval"] = True
+        job.emit("awaiting_approval",
+                 "السكريبت جاهز للمراجعة — عدّله ثم اضغط «صوت مصري» ثم «ريندر MP4»", 40)
+        return result
+
+    voice_res = run_voice_stage(project_id, script["narration_script"],
+                                payload.get("voice") or "habibi-eg", job=job)
+    result["voice"] = voice_res
+    render_res = run_render_stage(project_id, aspect, None, job=job)
+    result["render"] = render_res
+    return result
+
+
+# ═══════════════════════ رندر المحرر اليدوي (GenericAdReel) ═══════════════════════
+
+def _stage_local_asset(src: str, project_id: str) -> str:
+    """يضمن وصول أصل الصورة/الصوت إلى محرك الرندر محلياً ويعيد مساراً نسبياً
+    يفهمه staticFile داخل remotion-engine/public (الشعار/أصول الاستوديو تبقى كما هي)."""
+    if not src or src.startswith(("http://", "https://", "blob:")):
+        return src
+    if src.startswith("/api/outputs/"):
+        f = OUTPUTS_DIR / src[len("/api/outputs/"):]
+        if f.exists():
+            dst_dir = PUBLIC_STUDIO_DIR / project_id
+            dst_dir.mkdir(parents=True, exist_ok=True)
+            dst = dst_dir / f.name
+            if not dst.exists():
+                shutil.copy2(f, dst)
+            return f"studio/{project_id}/{f.name}"
+        return src
+    if src.startswith("/public/"):
+        rel = src[len("/public/"):]
+        return rel if (REMOTION_DIR / "public" / rel).exists() else src
+    if src.startswith("/"):
+        return src.lstrip("/") if (REMOTION_DIR / "public" / src.lstrip("/")).exists() else src
+    return src
+
+
+def _editor_caption(doc: Dict[str, Any]) -> str:
+    """كابشن تحريري من نصوص المستند نفسها (لا اختراع — Rule 27)."""
+    texts: List[str] = []
+    for s in doc.get("scenes") or []:
+        for el in s.get("elements") or []:
+            if isinstance(el, dict) and el.get("type") == "text" and el.get("text"):
+                texts.append(str(el["text"]).strip())
+    parts = [str(doc.get("name") or "").strip()]
+    parts += texts[:3]
+    return "\n\n".join(p for p in parts if p) + "\n\n#ContentStudio"
+
+
+def run_editor_render_stage(doc: Dict[str, Any], mode: str, frame: int, voice: str,
+                            job: Optional[Job] = None) -> Dict[str, Any]:
+    """رندر مستند المحرر (مشاهد بعناصر) عبر GenericAdReel — نفس بروتوكول العصا:
+    video → تفريغ VRAM ثم Habibi-TTS ثم Remotion؛ draft → مسودة صامتة؛ still → PNG."""
+    if mode not in ("draft", "video", "still"):
+        raise ValueError(f"وضع رندر غير معروف: '{mode}' — المسموح draft/video/still")
+    scenes = doc.get("scenes") or []
+    if not scenes:
+        raise ValueError("لا مشاهد في مستند المحرر — أضف مشهداً أولاً")
+
+    today = datetime.now().strftime("%Y-%m-%d")
+    project_id = f"editor_{datetime.now().strftime('%H%M%S')}_{uuid.uuid4().hex[:6]}"
+    pdir = OUTPUTS_DIR / "editor" / today / project_id
+    pdir.mkdir(parents=True, exist_ok=True)
+    (pdir / "project.json").write_text(
+        json.dumps(doc, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    fps = 30
+    total_frames = sum(max(round(float(s.get("durationInFrames") or 90)), 1) for s in scenes)
+    props: Dict[str, Any] = {
+        "scenes": scenes,
+        "subtitles": [],
+        "durationInFrames": total_frames,
+    }
+    # أصول الصور المحلية → مسارات staticFile مضمونة داخل public/
+    staged_scenes: List[Dict[str, Any]] = []
+    for s in scenes:
+        staged = dict(s)
+        staged["elements"] = [
+            (dict(el) | {"src": _stage_local_asset(str(el.get("src") or ""), project_id)})
+            if isinstance(el, dict) and el.get("type") == "image" else el
+            for el in (s.get("elements") or [])
+        ]
+        staged_scenes.append(staged)
+    props["scenes"] = staged_scenes
+
+    music = doc.get("music")
+    if isinstance(music, dict) and music.get("src"):
+        props["bgMusicUrl"] = _stage_local_asset(str(music["src"]), project_id)
+        props["bgMusicVolume"] = music.get("volume", 0.15)
+        props["bgMusicFadeInSec"] = music.get("fadeInSec", 0)
+        props["bgMusicFadeOutSec"] = music.get("fadeOutSec", 0)
+
+    if mode == "video":
+        text = str(doc.get("voiceoverText") or "").strip()
+        if not text:
+            raise ValueError("لا نص تعليق صوتي — اكتب السكربت في الخطوة 1 أو ولّده من المشاهد")
+        ensure_vram_for_tts(job)
+        if job:
+            job.emit("tts", f"توليد الصوت المصري ({voice}) — يستغرق نحو 20 ثانية…", 35)
+        BATON.set("tts")
+        venv_python = (ROOT / CFG["tts"]["venv_python"]).resolve()
+        if not venv_python.exists():
+            raise RuntimeError(f"بيئة الصوت غير موجودة: {venv_python} — ثبّت .venv-gpu أولاً")
+        out_mp3 = pdir / "voiceover.mp3"
+        proc = subprocess.run(
+            [str(venv_python), "generate_voiceover.py", "--text", text,
+             "--voice", voice, "--out", str(out_mp3)],
+            cwd=str(REMOTION_DIR), capture_output=True, text=True, timeout=1800)
+        if proc.returncode != 0 or not out_mp3.exists():
+            tail = ((proc.stderr or "") + (proc.stdout or ""))[-500:]
+            raise RuntimeError(f"فشل توليد الصوت (exit {proc.returncode}): {tail}")
+        voice_meta: Dict[str, Any] = {}
+        for line in reversed((proc.stdout or "").splitlines()):
+            line = line.strip()
+            if line.startswith("{"):
+                try:
+                    voice_meta = json.loads(line)
+                    break
+                except json.JSONDecodeError:
+                    continue
+        props["subtitles"] = voice_meta.get("subtitles") or []
+        pub_dst = PUBLIC_STUDIO_DIR / project_id
+        pub_dst.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(out_mp3, pub_dst / "voiceover.mp3")
+        props["voiceoverUrl"] = f"studio/{project_id}/voiceover.mp3"
+        voice_dur = float(voice_meta.get("duration_sec") or 0.0)
+        if voice_dur > 0:
+            props["durationInFrames"] = max(total_frames, int(voice_dur * fps) + fps)
+
+    if job:
+        job.emit("rendering", "رندر GenericAdReel محلياً عبر Remotion…", 65)
+    BATON.set("rendering")
+    props_path = pdir / "render-props.json"
+    props_path.write_text(json.dumps(props, ensure_ascii=False), encoding="utf-8")
+
+    rel_dir = f"editor/{pdir.parent.name}/{project_id}"
+    if mode == "still":
+        out_file = pdir / "still.png"
+        cmd = ["node", "render-still.mjs", "--composition", "GenericAdReel",
+               "--props", str(props_path), "--frame",
+               str(max(0, min(int(frame), total_frames - 1))), "--out", str(out_file)]
+    else:
+        out_file = pdir / "render.mp4"
+        cmd = ["node", "render-reel.mjs", "--composition", "GenericAdReel",
+               "--props", str(props_path), "--out", str(out_file)]
+    proc = subprocess.Popen(cmd, cwd=str(REMOTION_DIR), stdout=subprocess.PIPE,
+                            stderr=subprocess.STDOUT, text=True, bufsize=1)
+    assert proc.stdout is not None
+    for line in proc.stdout:
+        line = line.rstrip()
+        if not line:
+            continue
+        if job:
+            job.emit("rendering", line[:300], 75, {"log": True}, kind="log")
+    code = proc.wait(timeout=3900)
+    ok_size = out_file.exists() and out_file.stat().st_size > 1_000
+    if code != 0 or not ok_size:
+        raise RuntimeError(f"فشل الرندر (exit {code}) — راجع سجل الرندر في الأحداث")
+
+    return {
+        "ok": True,
+        "filename": out_file.name,
+        "downloadUrl": f"/api/outputs/{rel_dir}/{out_file.name}",
+        "caption": _editor_caption(doc),
+        "draft": mode == "draft",
+        "mode": mode,
+        "rel_dir": rel_dir,
+        "duration_frames": props["durationInFrames"],
+    }
+
+
+# ═══════════════════════════════ التطبيق والنقاط ═══════════════════════════════
+
+app = FastAPI(title="ContentStudio Local Orchestrator", version=STUDIO_VERSION)
+app.add_middleware(
+    CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"],
+)
+
+# ملفات المخرجات الثابتة (صوت/فيديو) — عبر البروكسي: /api/backend/outputs/...
+app.mount("/api/outputs", StaticFiles(directory=str(OUTPUTS_DIR)), name="outputs-static")
+app.mount("/outputs", StaticFiles(directory=str(OUTPUTS_DIR)), name="outputs")
+# أصول المحرك العامة (الشعار + studio/<pid>/voiceover.mp3) — للمعاينة عبر بروكسي /public/*
+app.mount("/studio-assets", StaticFiles(directory=str(REMOTION_DIR / "public")), name="studio-assets")
+
+
+class ScriptRequest(BaseModel):
+    brand_id: str
+    aspect: str = Field(default="9:16")
+    topic: str
+    brief: str = ""
+    model: Optional[str] = None
+
+
+class VoiceRequest(BaseModel):
+    project_id: str
+    text: str = ""
+    voice: str = "habibi-eg"
+
+
+class RenderRequest(BaseModel):
+    project_id: str
+    aspect: Optional[str] = None
+    composition: Optional[str] = None
+
+
+class AutoRequest(BaseModel):
+    brand_id: str
+    aspect: str = "9:16"
+    topic: str
+    brief: str = ""
+    voice: str = "habibi-eg"
+    auto_approve: bool = True
+    model: Optional[str] = None
+
+
+class EditorRenderRequest(BaseModel):
+    """رندر مستند المحرر اليدوي (مشاهد بعناصر حرّة) عبر GenericAdReel."""
+    doc: Dict[str, Any]
+    mode: str = Field(default="draft")  # draft | video | still
+    frame: int = Field(default=0, ge=0)
+    voice: str = "habibi-eg"
+
+
+@app.get("/api/health")
+def health() -> Dict[str, Any]:
+    return {
+        "ok": True,
+        "studio_name": CFG.get("studio_name"),
+        "version": STUDIO_VERSION,
+        "lmstudio_base_url": CFG["lmstudio"]["base_url"],
+        "default_model": CFG["lmstudio"]["default_script_model"],
+        "tts_engine": CFG["tts"]["engine"],
+        "ui_port": CFG.get("ui_port", 4000),
+        "brands_count": len(list_brands()),
+    }
+
+
+@app.get("/api/vram")
+def vram() -> Dict[str, Any]:
+    return {
+        "vram": get_gpu_vram_mb(),
+        "baton": BATON.snapshot(),
+        "min_free_vram_mb_for_tts": CFG["vram_baton"]["min_free_vram_mb_for_tts"],
+        "studio_name": CFG.get("studio_name"),
+    }
+
+
+@app.get("/api/brands")
+def brands() -> Dict[str, Any]:
+    items = []
+    for b in list_brands():
+        items.append({
+            "id": b["id"], "name_ar": b.get("name_ar"), "name_en": b.get("name_en"),
+            "formats": b.get("formats"), "dialect": b.get("dialect"),
+            "palette": b.get("palette"), "default_cta": b.get("default_cta"),
+            "disclaimer_ar": b.get("disclaimer_ar"),
+        })
+    return {"brands": items}
+
+
+@app.post("/api/pipeline/script")
+def pipeline_script(req: ScriptRequest) -> Dict[str, Any]:
+    try:
+        result = run_script_stage(req.brand_id, req.aspect, req.topic, req.brief, req.model)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+    project_id, pdir = _new_project_dir(req.brand_id)
+    project = _compose_project(project_id, pdir, req.brand_id, req.aspect, req.topic,
+                               req.brief, result)
+    _save_project(pdir, project)
+    return {**result, "project_id": project_id, "output_dir": str(pdir.relative_to(ROOT))}
+
+
+@app.post("/api/pipeline/voice")
+def pipeline_voice(req: VoiceRequest) -> Dict[str, Any]:
+    load_project_payload(req.project_id)  # تحقق مبكر 404
+    text = req.text.strip()
+    if not text:
+        project = load_project_payload(req.project_id)
+        text = str(project.get("narration_script") or "")
+    try:
+        return run_voice_stage(req.project_id, text, req.voice)
+    except RuntimeError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@app.post("/api/pipeline/render")
+def pipeline_render(req: RenderRequest) -> Dict[str, Any]:
+    load_project_payload(req.project_id)  # تحقق مبكر 404
+    job = start_job("render", lambda jb: run_render_stage(
+        req.project_id, req.aspect, req.composition, job=jb))
+    return {"job_id": job.id, "status": "running",
+            "events_url": f"/api/jobs/{job.id}/events", "job_url": f"/api/jobs/{job.id}"}
+
+
+@app.post("/api/pipeline/auto")
+def pipeline_auto(req: AutoRequest) -> Dict[str, Any]:
+    job = start_job("auto", lambda jb: run_auto_pipeline(req.model_dump(), jb))
+    return {"job_id": job.id, "status": "running",
+            "events_url": f"/api/jobs/{job.id}/events", "job_url": f"/api/jobs/{job.id}"}
+
+
+@app.get("/api/jobs/{job_id}/events")
+async def job_events(job_id: str) -> StreamingResponse:
+    job = JOBS.get(job_id)
+    if not job:
+        raise HTTPException(status_code=404, detail=f"مهمة غير معروفة: {job_id}")
+    return StreamingResponse(job_events_stream(job), media_type="text/event-stream",
+                             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+
+
+@app.get("/api/jobs/{job_id}")
+def job_snapshot(job_id: str) -> Dict[str, Any]:
+    job = JOBS.get(job_id)
+    if not job:
+        raise HTTPException(status_code=404, detail=f"مهمة غير معروفة: {job_id}")
+    return {"id": job.id, "kind": job.kind, "status": job.status, "stage": job.stage,
+            "error": job.error, "result": job.result, "events": job.events_since(0),
+            "created_at": job.created_at}
+
+
+@app.get("/api/outputs")
+def outputs_tree() -> Dict[str, Any]:
+    items: List[Dict[str, Any]] = []
+    for pj in sorted(OUTPUTS_DIR.glob("*/*/*/project.json")):
+        try:
+            payload = json.loads(pj.read_text(encoding="utf-8"))
+        except json.JSONDecodeError:
+            continue
+        pdir = pj.parent
+        files = []
+        for f in sorted(pdir.iterdir()):
+            if f.is_file():
+                files.append({
+                    "name": f.name, "size_bytes": f.stat().st_size,
+                    "url": f"/api/outputs/{pdir.parent.parent.name}/{pdir.parent.name}/{pdir.name}/{f.name}",
+                })
+        items.append({
+            "project_id": payload.get("project_id"), "brand_id": payload.get("brand_id"),
+            "aspect": payload.get("aspect"), "title": payload.get("title"),
+            "created_at": payload.get("created_at"),
+            "rel_dir": f"{pdir.parent.parent.name}/{pdir.parent.name}/{pdir.name}",
+            "has_video": bool((pdir / "render.mp4").exists()),
+            "has_audio": bool((pdir / "voiceover.mp3").exists()),
+            "files": files,
+        })
+    return {"projects": sorted(items, key=lambda x: str(x.get("created_at")), reverse=True)}
+
+
+@app.get("/api/projects/{project_id}")
+def project_detail(project_id: str) -> Dict[str, Any]:
+    return load_project_payload(project_id)
+
+
+@app.post("/api/pipeline/editor-render")
+def pipeline_editor_render(req: EditorRenderRequest) -> Dict[str, Any]:
+    """رندر المحرر اليدوي — job + SSE (نفس بروتوكول العصا: تفريغ قبل TTS)."""
+    job = start_job("editor-render", lambda jb: run_editor_render_stage(
+        req.doc, req.mode, req.frame, req.voice, job=jb))
+    return {"job_id": job.id, "status": "running",
+            "events_url": f"/api/jobs/{job.id}/events", "job_url": f"/api/jobs/{job.id}"}
+
+
+# ── مكتبة الوسائط (رفع/حذف/سرد) — AssetRail ──
+
+
+def _media_of(ext: str) -> Optional[str]:
+    if ext in ALLOWED_AUDIO_EXT:
+        return "audio"
+    if ext in ALLOWED_IMAGE_EXT:
+        return "image"
+    return None
+
+
+@app.get("/api/assets")
+def assets_list() -> Dict[str, Any]:
+    uploads: List[Dict[str, Any]] = []
+    if UPLOADS_DIR.exists():
+        for f in sorted(UPLOADS_DIR.iterdir()):
+            if not f.is_file():
+                continue
+            media = _media_of(f.suffix.lower())
+            if not media:
+                continue
+            uploads.append({
+                "name": f.name, "src": f"/api/outputs/uploads/{f.name}",
+                "size": f.stat().st_size, "media": media,
+                "mtime": datetime.fromtimestamp(f.stat().st_mtime).isoformat(),
+            })
+    studio: List[Dict[str, Any]] = []
+    public_dir = REMOTION_DIR / "public"
+    if public_dir.exists():
+        for f in sorted(public_dir.iterdir()):
+            if not f.is_file() or f.stat().st_size > 8 * 1024 * 1024:
+                continue
+            media = _media_of(f.suffix.lower())
+            if not media:
+                continue
+            studio.append({
+                "name": f.name, "src": f"/public/{f.name}",
+                "size": f.stat().st_size, "media": media,
+            })
+    return {"uploads": uploads, "studio": studio}
+
+
+@app.post("/api/assets/upload")
+async def assets_upload(file: UploadFile = File(...)) -> Dict[str, Any]:
+    name = Path(file.filename or "upload").name
+    ext = Path(name).suffix.lower()
+    media = _media_of(ext)
+    if not media:
+        raise HTTPException(status_code=415,
+                            detail="نوع الملف غير مدعوم — المسموح صور PNG/JPG/WEBP أو صوت MP3/WAV/M4A/OGG")
+    data = await file.read()
+    if len(data) > MAX_UPLOAD_BYTES:
+        raise HTTPException(status_code=413, detail="الملف أكبر من 25MB")
+    if media == "image" and len(data) > 8 * 1024 * 1024:
+        raise HTTPException(status_code=413, detail="الصورة أكبر من 8MB")
+    safe_name = f"{datetime.now().strftime('%H%M%S')}_{uuid.uuid4().hex[:6]}_{name}"
+    dst = UPLOADS_DIR / safe_name
+    dst.write_bytes(data)
+    return {"ok": True, "name": safe_name, "src": f"/api/outputs/uploads/{safe_name}", "media": media}
+
+
+@app.delete("/api/assets/{name}")
+def assets_delete(name: str) -> Dict[str, Any]:
+    # الاسم فقط داخل مجلد الرفع — منع الخروج من الشجرة (path traversal)
+    f = (UPLOADS_DIR / Path(name).name)
+    if not f.exists():
+        raise HTTPException(status_code=404, detail=f"الملف غير موجود: {name}")
+    f.unlink()
+    return {"ok": True, "deleted": f.name}
+
+
+if __name__ == "__main__":
+    import os
+
+    import uvicorn
+
+    port = int(os.environ.get("STUDIO_BACKEND_PORT", "4001"))
+    print(f"🎬 ContentStudio backend on http://127.0.0.1:{port} "
+          f"(ui on :{CFG.get('ui_port', 4000)})", flush=True)
+    uvicorn.run(app, host="127.0.0.1", port=port, log_level="info")
