@@ -1,0 +1,14 @@
+node_modules/
+.venv/
+.venv-gpu
+__pycache__/
+*.pyc
+.DS_Store
+outputs/*
+!outputs/.gitkeep
+remotion-engine/node_modules
+remotion-engine/public/renders/
+studio-ui/.next/
+studio-ui/node_modules/
+.env
+.env.local

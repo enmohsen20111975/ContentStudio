@@ -1,0 +1,50 @@
+{
+  "recipe_id": "egx_radar_demo",
+  "viewport": "mobile",
+  "title_ar": "إزاي تكشف الأسهم اللي السيولة بتدخلها في رادار السيولة؟",
+  "steps": [
+    {
+      "action": "goto",
+      "path": "/#liquidity-radar",
+      "wait_ms": 3000,
+      "caption_ar": "افتح رادار السيولة من المنصة — الجولة بتتسجل من الشاشة الفعلية بأرقام الجلسة الحقيقية"
+    },
+    {
+      "action": "wait",
+      "duration_sec": 1.8,
+      "caption_ar": "الرادار بيرتب أسهم الجلسة تلقائياً حسب الدوران وتدفق السيولة الفعلي"
+    },
+    {
+      "action": "click",
+      "selector": "[data-testid=\"radar-memory-timeline-panel\"]",
+      "zoom": 1.45,
+      "duration_sec": 2.2,
+      "required": false,
+      "caption_ar": "الذاكرة الزمنية للرادار محفوظة — تقدر ترجع لأي جلسة سابقة وتقارن حركة السيولة"
+    },
+    {
+      "action": "scroll",
+      "delta_y": 320,
+      "duration_sec": 2.2,
+      "caption_ar": "انزل شوية — أقوى الأسهم اللي السيولة دخلتها النهاردة ظاهرة قدامك بالترتيب"
+    },
+    {
+      "action": "click",
+      "selector": "table tbody tr",
+      "zoom": 1.65,
+      "duration_sec": 2.8,
+      "required": false,
+      "caption_ar": "دوس على أول سهم في الجدول — الدعم والمقاومة والهدف والوقف ظاهرين على الشارت"
+    },
+    {
+      "action": "wait",
+      "duration_sec": 1.8,
+      "caption_ar": "كده عرفت فين السيولة داخل بالظبط — من غير تخمين ولا كلام على الفاضي"
+    },
+    {
+      "action": "wait",
+      "duration_sec": 2.0,
+      "caption_ar": "عايز تشوف الرادار لايف؟ المنصة والبوت في اللينكات تحت — تابعنا"
+    }
+  ]
+}

@@ -1,0 +1,33 @@
+# =============================================================================
+# Habibi-TTS EGY 0.1.3 — NVIDIA CUDA (GPU) stack for .venv-habibi-gpu
+# =============================================================================
+# Verified 2026-12-19 against the official wheel index
+# (https://download.pytorch.org/whl/cu126/) — wheels exist for cp312 + cp313:
+#   torch-2.8.0+cu126 | torchaudio-2.8.0+cu126 | torchcodec-0.7.0+cu126
+# Driver requirement: NVIDIA >= 525.60.13 (CUDA 12.x minor-version compatibility);
+# verified on driver 550.163.01 / Quadro RTX 4000 (Turing SM 7.5).
+# No CUDA Toolkit / nvcc needed — wheels bundle the CUDA runtime.
+# Habibi 0.1.3 requires torch<2.9 ; TorchCodec 0.7.0 pairs with Torch 2.8.
+# Prefer install-habibi.sh: it installs this stack ONLY into .venv-habibi-gpu
+# and runs the mandatory CUDA verification afterwards.
+--extra-index-url https://download.pytorch.org/whl/cu126
+torch==2.8.0+cu126
+torchaudio==2.8.0+cu126
+torchcodec==0.7.0+cu126
+f5-tts==1.2.0
+habibi-tts==0.1.3
+click>=8.4.2
+
+# -----------------------------------------------------------------------------
+# Legacy CPU environment (RETAINED on disk, DISABLED by default)
+# -----------------------------------------------------------------------------
+# .venv-habibi still holds the old CPU-only stack below and remains untouched;
+# the Remotion API no longer uses it (no silent CPU fallback).
+# Reference only — do NOT install these pins into .venv-habibi-gpu:
+#   --extra-index-url https://download.pytorch.org/whl/cpu
+#   torch==2.8.0+cpu
+#   torchaudio==2.8.0+cpu
+#   torchcodec==0.7.0
+# (recoverable from git history: remotion-studio/requirements-habibi.txt @ 399162e7)
+#
+# Optional network engines (edge-tts / gTTS) are intentionally not installed here.

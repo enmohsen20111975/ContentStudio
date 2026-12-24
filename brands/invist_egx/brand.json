@@ -1,0 +1,18 @@
+{
+  "id": "invist_egx",
+  "name_ar": "دليل الاستثمار — البورصة المصرية والأسواق",
+  "name_en": "Invist Market Intelligence",
+  "website": "https://invist.m2y.net",
+  "api_base": "https://invist.m2y.net",
+  "dialect": "egyptian_ar",
+  "palette": {
+    "primary": "#10b981",
+    "secondary": "#14b8a6",
+    "warning": "#f59e0b",
+    "danger": "#f43f5e",
+    "bg": "#060d18"
+  },
+  "formats": ["reel_9_16", "lecture_16_9", "podcast"],
+  "default_cta": "افحص سهمك مجاناً الآن على invist.m2y.net",
+  "disclaimer_ar": "تحليل آلي إرشادي — ليس توصية مالية مباشرة"
+}

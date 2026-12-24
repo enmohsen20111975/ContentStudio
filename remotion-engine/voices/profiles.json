@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "engine": "habibi-tts",
+  "description": "سجل الأصوات المرجعية لمحرك Habibi-TTS المصري (Wave 3 — Config-First). مسارات ref_audio نسبية إلى مجلد remotion-studio/voices/. غياب الملف المرجعي = خطأ صريح بلا أي fallback صامت (Rule 27).",
+  "aliases": {
+    "habibi-eg": "habibi-eg-male"
+  },
+  "voices": {
+    "habibi-eg-male": {
+      "ref_audio": "habibi_egy/ref_EGY.mp3",
+      "ref_text": "ايه الكلام. بقولك ايه. استخدم صوتي في المحادثات. استخدمه هيعجبك اوي.",
+      "gender": "male",
+      "label": "مذيع مصري (Habibi)",
+      "role": "host_m"
+    },
+    "habibi-eg-female": {
+      "ref_audio": "habibi_egy/ref_EGY_female.mp3",
+      "ref_text": "",
+      "gender": "female",
+      "label": "مذيعة مصرية (Habibi)",
+      "role": "host_f"
+    }
+  },
+  "dialogue": {
+    "speaker_voice_map": {
+      "host_m": "habibi-eg-male",
+      "host_f": "habibi-eg-female"
+    },
+    "pause_switch_sec": 0.25,
+    "pause_same_sec": 0.15,
+    "loudnorm_lufs": -16
+  }
+}

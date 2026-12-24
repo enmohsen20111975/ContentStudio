@@ -1,0 +1,17 @@
+{
+  "id": "education",
+  "name_ar": "المشاريع التعليمية — دروس وكبسولات علمية",
+  "name_en": "M2Y Education Academy",
+  "website": "",
+  "dialect": "egyptian_ar",
+  "palette": {
+    "primary": "#10b981",
+    "secondary": "#f59e0b",
+    "warning": "#f59e0b",
+    "danger": "#f43f5e",
+    "bg": "#06101a"
+  },
+  "formats": ["reel_9_16", "lecture_16_9", "podcast"],
+  "default_cta": "تابع السلسلة التعليمية كاملة واشترك الآن",
+  "disclaimer_ar": "مادة علمية تعليمية مبسطة"
+}

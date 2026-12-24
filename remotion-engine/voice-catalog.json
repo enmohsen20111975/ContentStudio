@@ -1,0 +1,43 @@
+{
+  "habibi_tts": {
+    "label": "Habibi-TTS (مصري محلي — Apache 2.0)",
+    "voices": [
+      {"id": "habibi-eg", "name": "Habibi EGY", "lang": "ar-EG", "gender": "neutral", "label": "Habibi مصري (محلي — مرادف قديم للمذيع)", "model": "Specialized/EGY"},
+      {"id": "habibi-eg-male", "name": "Habibi مذيع مصري", "lang": "ar-EG", "gender": "male", "label": "مذيع مصري (Habibi)", "model": "Specialized/EGY", "profile": "voices/profiles.json#habibi-eg-male"},
+      {"id": "habibi-eg-female", "name": "Habibi مذيعة مصرية", "lang": "ar-EG", "gender": "female", "label": "مذيعة مصرية (Habibi)", "model": "Specialized/EGY", "profile": "voices/profiles.json#habibi-eg-female"},
+      {"id": "habibi-eg-podcast", "name": "Habibi بودكاست حواري", "lang": "ar-EG", "gender": "duo", "label": "بودكاست حواري (مذيع + مذيعة)", "model": "Specialized/EGY", "profile": "voices/profiles.json#habibi-eg-male+habibi-eg-female"}
+    ],
+    "supports_rate": false,
+    "supports_pitch": false,
+    "supports_volume": false,
+    "offline": true,
+    "profiles_registry": "voices/profiles.json",
+    "note": "Habibi-TTS EGY — أصوات مصرية محلية بدون إنترنت: habibi-eg-male (افتراضي، وhabibi-eg مرادف خلفي له)، habibi-eg-female (تتطلب ملف المرجع habibi_egy/ref_EGY_female.mp3 — غيابه = خطأ صريح بلا أي fallback)، habibi-eg-podcast (حوار متعدد الأصوات عبر --dialogue-json مع فواصل 0.25s/0.15s وloudnorm -16 LUFS). لا تحوّل تلقائي إلى محرك آخر عند الفشل."
+  },
+  "edge_tts": {
+    "label": "Edge TTS (عبر الإنترنت — مجاني)",
+    "voices": [
+      {"id": "ar-EG-SalmaNeural", "name": "سلمى", "lang": "ar-EG", "gender": "female", "label": "سلمى (مصرية)"},
+      {"id": "ar-EG-ShakirNeural", "name": "شاكر", "lang": "ar-EG", "gender": "male", "label": "شاكر (مصري)"},
+      {"id": "ar-SA-ZariyahNeural", "name": "زارية", "lang": "ar-SA", "gender": "female", "label": "زارية (خليجية)"},
+      {"id": "ar-SA-HamedNeural", "name": "حامد", "lang": "ar-SA", "gender": "male", "label": "حامد (خليجي)"},
+      {"id": "ar-AE-FatimaNeural", "name": "فاطمة", "lang": "ar-AE", "gender": "female", "label": "فاطمة (إماراتية)"},
+      {"id": "en-US-AriaNeural", "name": "Aria", "lang": "en-US", "gender": "female", "label": "Aria (English US)"},
+      {"id": "en-US-GuyNeural", "name": "Guy", "lang": "en-US", "gender": "male", "label": "Guy (English US)"}
+    ],
+    "supports_rate": true,
+    "supports_pitch": false,
+    "supports_volume": true,
+    "note": "Edge TTS يدعم تغيير السرعة (rate) ومستوى الصوت (volume). لا يدعم النبرة (pitch). عبر الإنترنت."
+  },
+  "piper_offline": {
+    "label": "Piper (محلي — بدون إنترنت)",
+    "voices": [
+      {"id": "ar_JO-kareem-medium", "name": "كريم", "lang": "ar-JO", "gender": "male", "label": "كريم (أردني — محلي)", "model_path": "voices/ar_JO/kareem/medium/ar_JO-kareem-medium.onnx"}
+    ],
+    "supports_rate": true,
+    "supports_pitch": false,
+    "supports_volume": false,
+    "note": "Piper يعمل محلياً بدون إنترنت. النموذج المتاح: كريم (أردني)."
+  }
+}

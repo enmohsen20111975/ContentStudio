@@ -1,0 +1,17 @@
+{
+  "id": "engineering",
+  "name_ar": "المشاريع الهندسية — محتوى وإعلانات",
+  "name_en": "M2Y Engineering Studio",
+  "website": "",
+  "dialect": "egyptian_ar",
+  "palette": {
+    "primary": "#14b8a6",
+    "secondary": "#f59e0b",
+    "warning": "#f59e0b",
+    "danger": "#f43f5e",
+    "bg": "#0b1220"
+  },
+  "formats": ["reel_9_16", "lecture_16_9", "podcast"],
+  "default_cta": "تواصل معنا لتنفيذ أو استشارة مشروعك الهندسي",
+  "disclaimer_ar": "محتوى هندسي توعوي وتطبيقي"
+}

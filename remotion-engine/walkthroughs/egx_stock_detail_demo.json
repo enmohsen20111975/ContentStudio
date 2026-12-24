@@ -1,0 +1,47 @@
+{
+  "recipe_id": "egx_stock_detail_demo",
+  "viewport": "mobile",
+  "title_ar": "إزاي تحلل أي سهم مصري وتشوف الدعم والمقاومة والهدف قبل ما تشتري؟",
+  "steps": [
+    {
+      "action": "goto",
+      "path": "/#stock-analyzer",
+      "wait_ms": 3000,
+      "caption_ar": "افتح مجهر السهم من المنصة — شاشة واحدة تجمع كل تحليل أي سهم مصري"
+    },
+    {
+      "action": "click",
+      "selector": "button[role=\"combobox\"]",
+      "zoom": 1.5,
+      "duration_sec": 2.4,
+      "required": false,
+      "caption_ar": "دوس على قائمة اختيار السهم واكتب اسم السهم المصري اللي عايز تحلله"
+    },
+    {
+      "action": "wait",
+      "duration_sec": 1.8,
+      "caption_ar": "اختار السهم — الشارت التاريخي الحقيقي بيظهر على طول من غير أي تحميل معقد"
+    },
+    {
+      "action": "scroll",
+      "delta_y": 340,
+      "duration_sec": 2.2,
+      "caption_ar": "انزل تحت — الدعم والمقاومة والمستهدف ووقف الخسارة كلهم قدامك بأرقام الجلسة"
+    },
+    {
+      "action": "wait",
+      "duration_sec": 2.0,
+      "caption_ar": "قبل ما تشتري شوف العائد على المخاطرة — القرار بيبقى محسوب مش مزاج"
+    },
+    {
+      "action": "wait",
+      "duration_sec": 1.8,
+      "caption_ar": "كل الأرقام دي من بياناتنا الحقيقية — والمسؤولية النهائية دايماً عليك"
+    },
+    {
+      "action": "wait",
+      "duration_sec": 2.0,
+      "caption_ar": "جرب مجهر السهم بنفسك — المنصة والبوت في اللينكات تحت، تابعنا"
+    }
+  ]
+}

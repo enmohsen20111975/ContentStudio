@@ -1,0 +1,62 @@
+{
+  "composition": "SceneReel",
+  "brandName": "دليل الاستثمار",
+  "voiceoverText": "",
+  "settings": {
+    "brandName": "دليل الاستثمار",
+    "logoUrl": "logo-square.png",
+    "palette": "dark",
+    "font": "cairo"
+  },
+  "scenes": [
+    {
+      "id": "sc1",
+      "type": "hook",
+      "effect": "typewriter-subtitle",
+      "text": "رادار السيولة اللحظي",
+      "durationSec": 3.0
+    },
+    {
+      "id": "sc2",
+      "type": "chart",
+      "effect": "line-chart",
+      "text": "تدفق الأموال",
+      "data": [
+        { "label": "الأحد", "value": 30 },
+        { "label": "الاثنين", "value": 45 },
+        { "label": "الثلاثاء", "value": 40 },
+        { "label": "الأربعاء", "value": 62 }
+      ],
+      "durationSec": 4.0
+    },
+    {
+      "id": "sc3",
+      "type": "proof",
+      "effect": "stat-counter",
+      "text": "أسهم تحت المراقبة",
+      "data": [{ "label": "عدد", "value": 14 }],
+      "durationSec": 2.5
+    },
+    {
+      "id": "sc4",
+      "type": "text",
+      "effect": "whiteboard-reveal",
+      "text": "اتجاه السيولة الصاعد",
+      "subtext": "رسم تدريجي بالترتيب — أسلوب الدروس",
+      "paths": [
+        { "d": "M 100 340 C 200 320, 240 240, 340 220 S 480 130, 540 90", "weight": 2 },
+        { "d": "M 540 90 L 496 104 M 540 90 L 536 136", "weight": 0.6 },
+        { "d": "M 100 340 L 540 340", "weight": 1 }
+      ],
+      "durationSec": 5.0
+    },
+    {
+      "id": "sc5",
+      "type": "cta",
+      "effect": "end-card",
+      "text": "جرّب مجاناً",
+      "subtext": "invest.m2y.net",
+      "durationSec": 2.5
+    }
+  ]
+}

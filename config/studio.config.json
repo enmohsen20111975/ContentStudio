@@ -1,0 +1,33 @@
+{
+  "studio_name": "M2Y Multi-Brand Local ContentStudio",
+  "ui_port": 4000,
+  "lmstudio": {
+    "cli_path": "/home/meme/.lmstudio/bin/lms",
+    "base_url": "http://127.0.0.1:1235/v1",
+    "default_script_model": "gpt-oss-20b",
+    "default_gpu_ratio": 0.45,
+    "default_context_length": 8192,
+    "fast_json_model": "qwen2.5-7b-instruct",
+    "coding_model": "deepseek-coder-v2",
+    "embedding_model": "text-embedding-nomic-embed-text-v1.5",
+    "fallback_models": ["glm-4.7-flash", "qwen2.5-7b-instruct"]
+  },
+  "vram_baton": {
+    "min_free_vram_mb_for_tts": 6000,
+    "unload_timeout_sec": 30,
+    "load_timeout_sec": 180
+  },
+  "tts": {
+    "engine": "habibi_cuda",
+    "venv_python": ".venv-gpu/bin/python",
+    "default_dialect": "EGY"
+  },
+  "render": {
+    "engine_dir": "remotion-engine",
+    "formats": {
+      "reel_9_16": { "width": 1080, "height": 1920, "fps": 30 },
+      "lecture_16_9": { "width": 1920, "height": 1080, "fps": 30 },
+      "square_1_1": { "width": 1080, "height": 1080, "fps": 30 }
+    }
+  }
+}
