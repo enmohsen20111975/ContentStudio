@@ -8,6 +8,8 @@ Guarantees zero CUDA OOM collisions between:
 from __future__ import annotations
 
 import json
+import os
+import shutil
 import subprocess
 import time
 import urllib.request
@@ -35,12 +37,23 @@ def get_gpu_vram_mb() -> Dict[str, int]:
     return {"used_mb": parts[0], "free_mb": parts[1], "total_mb": parts[2]}
 
 
+def resolve_lms_cli(configured_path: str) -> str:
+    """Resolve LMStudio CLI path portably (env override -> expanded config path -> PATH)."""
+    env_path = os.environ.get("LMS_CLI_PATH")
+    if env_path:
+        return str(Path(env_path).expanduser())
+    expanded = Path(configured_path).expanduser()
+    if expanded.exists():
+        return str(expanded)
+    return shutil.which("lms") or str(expanded)
+
+
 class VRAMBaton:
     """Controls sequential ownership of the 8 GB VRAM."""
 
     def __init__(self, config: Optional[Dict[str, Any]] = None):
         self.cfg = config or load_config()
-        self.lms = self.cfg["lmstudio"]["cli_path"]
+        self.lms = resolve_lms_cli(self.cfg["lmstudio"]["cli_path"])
         self.base_url = self.cfg["lmstudio"]["base_url"].rstrip("/")
 
     def unload_all_llms(self) -> Dict[str, int]:

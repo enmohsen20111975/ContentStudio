@@ -2,7 +2,7 @@
   "studio_name": "M2Y Multi-Brand Local ContentStudio",
   "ui_port": 4000,
   "lmstudio": {
-    "cli_path": "/home/meme/.lmstudio/bin/lms",
+    "cli_path": "~/.lmstudio/bin/lms",
     "base_url": "http://127.0.0.1:1235/v1",
     "default_script_model": "gpt-oss-20b",
     "default_gpu_ratio": 0.45,
