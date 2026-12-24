@@ -6,6 +6,12 @@
  * مجموع durationSec للمشاهد × fps. التعليق الصوتي والترجمة اختياريان
  * للمعاينة وإلزاميان في الرندر النهائي (--voice-last).
  *
+ * دعم المقاسات المتجاوب (Wave 1 — ContentStudio):
+ * نفس المشاهد JSON تُرندر على 9:16 (1080×1920) أو 16:9 (1920×1080)
+ * أو 1:1 (1080×1080) — المواضع الإطارية (شريط العلامة، الترجمة، شارات
+ * الصور) تُحسب من أبعاد الفيديو الفعلية عبر getAspectLayout() بدل
+ * قيم رأسية ثابتة. المدة والمحتوى لا يتغيران بين المقاسات.
+ *
  * مراجع: docs/CONTENT_ENGINE_BORROWING_LIST_2026-12-18.md §4أ
  */
 import React from 'react';
@@ -21,6 +27,83 @@ import {
 } from '../schemas/scene.schema';
 
 export interface SubtitleCue { start: number; end: number; text: string; }
+
+// ── تخطيط متجاوب حسب المقاس (حتمي 100% — بلا عشوائية) ─────────────────
+export type AspectLayout = {
+  /** فئة المقاس — تُستخدم للتفرع الواضح بلا حسابات مخفية. */
+  kind: 'vertical' | 'square' | 'wide';
+  /** إزاحة شريط العلامة من الأعلى. */
+  brandBarTop: number;
+  /** حجم شعار العلامة داخل الشريط العلوي. */
+  brandLogoSize: number;
+  brandFontSize: number;
+  /** المسافة السفلية لطبقة الترجمة (لأعلى من الحافة). */
+  subtitlePadBottom: number;
+  subtitleFontSize: number;
+  /** شارة مصدر البيانات فوق الصور. */
+  imageBadgeTop: number;
+  imageBadgeSide: number;
+  /** النص العلوي فوق مشاهد الصور. */
+  imageTextBottom: number;
+  imageTextFontSize: number;
+  imageTextSubFontSize: number;
+  imageTextPadX: number;
+};
+
+/** يشتق التخطيط من أبعاد الفيديو الفعلية (width/height من useVideoConfig).
+ * القيم الرأسية مطابقة للسلوك السابق حرفياً — المقاسات الأخرى نسب متجاوبة. */
+export function getAspectLayout(width: number, height: number): AspectLayout {
+  const minDim = Math.min(width, height);
+  if (height > width) {
+    // 9:16 — القيم الأصلية كما هي (1080×1920)
+    return {
+      kind: 'vertical',
+      brandBarTop: 60,
+      brandLogoSize: 64,
+      brandFontSize: 30,
+      subtitlePadBottom: 360,
+      subtitleFontSize: 36,
+      imageBadgeTop: 160,
+      imageBadgeSide: 24,
+      imageTextBottom: 380,
+      imageTextFontSize: 42,
+      imageTextSubFontSize: 28,
+      imageTextPadX: 40,
+    };
+  }
+  if (width === height) {
+    // 1:1 (1080×1080)
+    return {
+      kind: 'square',
+      brandBarTop: Math.round(height * 0.03),
+      brandLogoSize: Math.round(minDim * 0.052),
+      brandFontSize: Math.round(minDim * 0.026),
+      subtitlePadBottom: Math.round(height * 0.14),
+      subtitleFontSize: Math.round(minDim * 0.034),
+      imageBadgeTop: Math.round(height * 0.05),
+      imageBadgeSide: Math.round(minDim * 0.022),
+      imageTextBottom: Math.round(height * 0.22),
+      imageTextFontSize: Math.round(minDim * 0.039),
+      imageTextSubFontSize: Math.round(minDim * 0.026),
+      imageTextPadX: Math.round(minDim * 0.037),
+    };
+  }
+  // 16:9 (1920×1080)
+  return {
+    kind: 'wide',
+    brandBarTop: Math.round(height * 0.035),
+    brandLogoSize: Math.round(minDim * 0.052),
+    brandFontSize: Math.round(minDim * 0.026),
+    subtitlePadBottom: Math.round(height * 0.11),
+    subtitleFontSize: Math.round(minDim * 0.034),
+    imageBadgeTop: Math.round(height * 0.055),
+    imageBadgeSide: Math.round(minDim * 0.022),
+    imageTextBottom: Math.round(height * 0.2),
+    imageTextFontSize: Math.round(minDim * 0.039),
+    imageTextSubFontSize: Math.round(minDim * 0.026),
+    imageTextPadX: Math.round(minDim * 0.037),
+  };
+}
 
 // type alias — قيد Record<string, unknown> في <Composition> (interface يكسر الاستدلال).
 export type SceneReelProps = {
@@ -107,6 +190,8 @@ const IMAGE_EFFECTS: ReadonlySet<string> = new Set(['ken-burns', 'parallax-pan',
 const SceneRenderer: React.FC<{
   scene: UnifiedScene; pal: Palette; fontStack: string;
 }> = ({ scene, pal, fontStack }) => {
+  const { width, height } = useVideoConfig();
+  const layout = getAspectLayout(width, height);
   const effectId: SceneEffect = scene.effect ?? DEFAULT_EFFECT_BY_TYPE[scene.type];
   const meta = resolveEffectComponent(effectId, scene.type);
   if (!meta) {
@@ -123,33 +208,33 @@ const SceneRenderer: React.FC<{
   return (
     <AbsoluteFill>
       <EffectComponent {...props} />
-      {/* شارة تتبع مصدر البيانات فوق الصور */}
+      {/* شارة تتبع مصدر البيانات فوق الصور — موضع متجاوب حسب المقاس */}
       {isImageEffect && scene.imageBadge && (
-        <div style={{ position: 'absolute', top: 160, left: 24 }}>
+        <div style={{ position: 'absolute', top: layout.imageBadgeTop, left: layout.imageBadgeSide }}>
           <div style={{
             background: 'rgba(0,0,0,0.7)', borderRadius: 8, padding: '6px 14px',
             border: `1px solid ${pal.accent}44`,
           }}>
-            <span style={{ fontSize: 20, fontWeight: 700, color: pal.accent, fontFamily: fontStack }}>
+            <span style={{ fontSize: Math.round(layout.subtitleFontSize * 0.55), fontWeight: 700, color: pal.accent, fontFamily: fontStack }}>
               {scene.imageBadge}
             </span>
           </div>
         </div>
       )}
-      {/* نص علوي فوق الصور (عناوين مشاهد اللقطات) */}
+      {/* نص علوي فوق الصور (عناوين مشاهد اللقطات) — موضع متجاوب حسب المقاس */}
       {isImageEffect && scene.text && (
         <div style={{
-          position: 'absolute', bottom: 380, left: 0, right: 0,
-          textAlign: 'center', padding: '0 40px',
+          position: 'absolute', bottom: layout.imageTextBottom, left: 0, right: 0,
+          textAlign: 'center', padding: `0 ${layout.imageTextPadX}px`,
         }}>
           <div style={{
-            fontSize: 42, fontWeight: 800, color: pal.text, fontFamily: fontStack,
+            fontSize: layout.imageTextFontSize, fontWeight: 800, color: pal.text, fontFamily: fontStack,
             textShadow: '0 2px 10px rgba(0,0,0,0.7)', lineHeight: 1.35,
           }}>
             {scene.text}
           </div>
           {scene.subtext && (
-            <div style={{ fontSize: 28, color: pal.textMuted, fontFamily: fontStack, marginTop: 8 }}>
+            <div style={{ fontSize: layout.imageTextSubFontSize, color: pal.textMuted, fontFamily: fontStack, marginTop: 8 }}>
               {scene.subtext}
             </div>
           )}
@@ -164,20 +249,21 @@ const SubtitleOverlay: React.FC<{
   subtitles: SubtitleCue[]; accentColor: string; textColor: string; fontStack: string;
 }> = ({ subtitles, accentColor, textColor, fontStack }) => {
   const frame = useCurrentFrame();
-  const { fps } = useVideoConfig();
+  const { fps, width, height } = useVideoConfig();
+  const layout = getAspectLayout(width, height);
   const currentSec = frame / fps;
   const active = subtitles.find((s) => currentSec >= s.start && currentSec < s.end);
   if (!active) return null;
   const fadeIn = interpolate(currentSec - active.start, [0, 0.15], [0, 1], { extrapolateRight: 'clamp' });
   const fadeOut = interpolate(active.end - currentSec, [0, 0.15], [0, 1], { extrapolateRight: 'clamp' });
   return (
-    <AbsoluteFill style={{ justifyContent: 'flex-end', alignItems: 'center', paddingBottom: 360, pointerEvents: 'none' }}>
+    <AbsoluteFill style={{ justifyContent: 'flex-end', alignItems: 'center', paddingBottom: layout.subtitlePadBottom, pointerEvents: 'none' }}>
       <div style={{
         opacity: Math.min(fadeIn, fadeOut),
         background: 'rgba(0,0,0,0.72)', borderRadius: 14, padding: '12px 26px',
         maxWidth: '86%', textAlign: 'center', border: `1px solid ${accentColor}33`,
       }}>
-        <span style={{ fontSize: 36, fontWeight: 800, color: textColor, fontFamily: fontStack, lineHeight: 1.4 }}>
+        <span style={{ fontSize: layout.subtitleFontSize, fontWeight: 800, color: textColor, fontFamily: fontStack, lineHeight: 1.4 }}>
           {active.text}
         </span>
       </div>
@@ -186,7 +272,8 @@ const SubtitleOverlay: React.FC<{
 };
 
 export const SceneReel: React.FC<SceneReelProps> = (p) => {
-  const { fps } = useVideoConfig();
+  const { fps, width, height } = useVideoConfig();
+  const layout = getAspectLayout(width, height);
   const pal = resolvePalette(p.settings?.palette);
   const fontStack = (p.settings?.font && FONTS[p.settings.font]?.stack) || FONTS.cairo.stack;
 
@@ -203,11 +290,11 @@ export const SceneReel: React.FC<SceneReelProps> = (p) => {
       {/* شريط علوي رفيع: العلامة + العداد النسبي */}
       {p.settings?.brandName && (
         <div style={{
-          position: 'absolute', top: 60, left: 0, right: 0,
+          position: 'absolute', top: layout.brandBarTop, left: 0, right: 0,
           display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 14,
         }}>
-          {logoUrl && <Img src={logoUrl} style={{ width: 64, height: 64, borderRadius: 12, objectFit: 'cover' }} />}
-          <span style={{ fontSize: 30, fontWeight: 900, color: pal.accent, fontFamily: fontStack }}>
+          {logoUrl && <Img src={logoUrl} style={{ width: layout.brandLogoSize, height: layout.brandLogoSize, borderRadius: 12, objectFit: 'cover' }} />}
+          <span style={{ fontSize: layout.brandFontSize, fontWeight: 900, color: pal.accent, fontFamily: fontStack }}>
             {p.settings.brandName}
           </span>
         </div>
