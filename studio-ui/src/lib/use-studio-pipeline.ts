@@ -9,6 +9,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import type { ScriptPackage } from '@/lib/content-factory-storyboard';
+import {
+  DEFAULT_OPTIONS, type CommercialPreset, type StudioOptions,
+} from '@/lib/commercial-presets';
 
 // ── أنواع الـ API (مطابقة لعقود backend/server.py) ───────────────────────
 
@@ -81,6 +84,12 @@ export interface StudioProject {
   audioUrl?: string;
   audioDurationSec?: number;
   mp4Url?: string;
+  /** ترجمة SRT للمشروع — زر التحميل بجانب MP4. */
+  srtUrl?: string;
+  /** الصوت الإذاعي المُعايَر متاح؟ (mastered). */
+  mastered?: boolean;
+  /** كاريوكي كلمة بكلمة — من captions_words.json حصراً (Rule 27). */
+  captionWords?: { word: string; startMs: number; endMs: number }[];
 }
 
 const BACKEND = '/api/backend';
@@ -129,6 +138,11 @@ export interface StudioPipeline {
   /** أصول مرفقة من تبويب «مشاريعي والمصادر» — تظهر في مصنع اليوم (Rule 27: من مصادر حقيقية) */
   attachedAssets: { name: string; src: string; source?: string }[];
   setAttachedAssets: (assets: { name: string; src: string; source?: string }[]) => void;
+  /** خيارات اللمسة التجارية (Wave 3) + تطبيق القوالب بنقرة. */
+  options: StudioOptions;
+  activePresetId: string | null;
+  applyPreset: (p: CommercialPreset) => void;
+  patchOptions: (patch: Partial<StudioOptions>) => void;
 }
 
 function useVramPoll(): { vram: VramInfo | null; baton: BatonSnapshot | null; minFree: number } {
@@ -223,6 +237,8 @@ export function useStudioPipeline(): StudioPipeline {
   const [autoJob, setAutoJob] = useState<JobState | null>(null);
   const [outputsVersion, setOutputsVersion] = useState(0);
   const [attachedAssets, setAttachedAssets] = useState<{ name: string; src: string; source?: string }[]>([]);
+  const [options, setOptions] = useState<StudioOptions>({ ...DEFAULT_OPTIONS });
+  const [activePresetId, setActivePresetId] = useState<string | null>(null);
 
   const { vram, baton, minFree } = useVramPoll();
   const health = useHealth();
@@ -248,10 +264,14 @@ export function useStudioPipeline(): StudioPipeline {
     ): Promise<StudioProject> => {
       let socialKit: Record<string, string> | undefined;
       let composition: string | undefined;
+      let captionWords: StudioProject['captionWords'];
+      let srtUrl: string | undefined;
       try {
         const detail = await backendJson<Record<string, unknown>>(`/projects/${base.project_id}`);
         socialKit = (detail.social_kit as Record<string, string>) || undefined;
         composition = (detail.composition as string) || undefined;
+        captionWords = (detail.caption_words as StudioProject['captionWords']) || undefined;
+        srtUrl = (detail.srt_url as string) || undefined;
       } catch { /* التفاصيل اختيارية — الاستجابة الأساسية تكفي */ }
       return {
         projectId: base.project_id,
@@ -266,6 +286,8 @@ export function useStudioPipeline(): StudioPipeline {
         warnings: base.warnings,
         model: base.model,
         factPackAvailable: base.fact_pack_available,
+        captionWords,
+        srtUrl,
       };
     },
     [brandId],
@@ -311,17 +333,29 @@ export function useStudioPipeline(): StudioPipeline {
     if (!project) { toast.error('ولّد السكريبت أولاً — الصوت يعمل على مشروع قائم'); return false; }
     setVoiceLoading(true);
     try {
-      const res = await backendJson<{ audio_url?: string; duration_sec?: number }>('/pipeline/voice', {
+      const res = await backendJson<{ audio_url?: string; duration_sec?: number; mastered?: boolean; srt_url?: string; captions_words?: StudioProject['captionWords']; warnings_ar?: string[] }>('/pipeline/voice', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ project_id: project.projectId, text: (text || '').trim() }),
+        body: JSON.stringify({
+          project_id: project.projectId,
+          text: (text || '').trim(),
+          master_audio: options.mastering,
+          karaoke_captions: options.karaoke,
+        }),
       });
       setProject((p) => (p ? {
         ...p,
         audioUrl: res.audio_url,
         audioDurationSec: res.duration_sec,
+        mastered: res.mastered,
+        srtUrl: res.srt_url,
+        captionWords: res.captions_words || undefined,
       } : p));
-      toast.success('الصوت المصري جاهز — يمكنك الريندر الآن');
+      const warn = (res.warnings_ar || []).join(' ');
+      if (warn) toast.warning(`الصوت جاهز مع تنبيهات: ${warn}`);
+      else toast.success(res.mastered
+        ? 'الصوت المصري جاهز ومعايَر إذاعياً (EBU R128) — يمكنك الريندر الآن'
+        : 'الصوت المصري جاهز — يمكنك الريندر الآن');
       refreshOutputs();
       return true;
     } catch (e) {
@@ -338,7 +372,16 @@ export function useStudioPipeline(): StudioPipeline {
       const res = await backendJson<{ job_id: string }>('/pipeline/render', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ project_id: project.projectId }),
+        body: JSON.stringify({
+          project_id: project.projectId,
+          options: {
+            karaoke_captions: options.karaoke,
+            master_audio: options.mastering,
+            auto_broll: options.broll,
+            transition: options.transition,
+            screen_studio_frame: options.screenStudio,
+          },
+        }),
       });
       const job = await trackJob(res.job_id, 'render', (ev) => {
         setRenderJob((j) => (j && j.id === res.job_id ? { ...j, events: [...j.events] } : j));
@@ -355,7 +398,7 @@ export function useStudioPipeline(): StudioPipeline {
     } catch (e) {
       toast.error((e as Error).message);
     }
-  }, [project, refreshOutputs]);
+  }, [project, options, refreshOutputs]);
 
   const runAuto = useCallback(async (): Promise<void> => {
     if (!brandId) { toast.error('اختر براند أولاً'); return; }
@@ -364,7 +407,19 @@ export function useStudioPipeline(): StudioPipeline {
       const res = await backendJson<{ job_id: string }>('/pipeline/auto', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ brand_id: brandId, aspect, topic: topic.trim(), brief: brief.trim() }),
+        body: JSON.stringify({
+          brand_id: brandId,
+          aspect,
+          topic: topic.trim(),
+          brief: brief.trim(),
+          options: {
+            karaoke_captions: options.karaoke,
+            master_audio: options.mastering,
+            auto_broll: options.broll,
+            transition: options.transition,
+            screen_studio_frame: options.screenStudio,
+          },
+        }),
       });
       const job = await trackJob(res.job_id, 'auto', (ev) => {
         if (ev.type === 'stage' || ev.type === 'log') {
@@ -423,7 +478,21 @@ export function useStudioPipeline(): StudioPipeline {
     } catch (e) {
       toast.error((e as Error).message);
     }
-  }, [aspect, brandId, brief, composeProject, refreshOutputs, topic]);
+  }, [aspect, brandId, brief, composeProject, options, refreshOutputs, topic]);
+
+  /** تطبيق قالب تجاري بنقرة — يضبط المقاس + كل خيارات اللمسة دفعة واحدة. */
+  const applyPreset = useCallback((p: CommercialPreset): void => {
+    if (p.aspect) setAspect(p.aspect);
+    setOptions((o) => ({ ...o, ...p.opts }));
+    setActivePresetId(p.id);
+    toast.success(`تم تطبيق قالب «${p.label_ar}» — ${p.description_ar}`);
+  }, []);
+
+  /** تعديل يدوي لأي مفتاح — يُلغي تمييز القالب المطبّق بصدق. */
+  const patchOptions = useCallback((patch: Partial<StudioOptions>): void => {
+    setOptions((o) => ({ ...o, ...patch }));
+    setActivePresetId(null);
+  }, []);
 
   const busy = scriptLoading || voiceLoading
     || renderJob?.status === 'running' || autoJob?.status === 'running';
@@ -456,9 +525,14 @@ export function useStudioPipeline(): StudioPipeline {
     outputsVersion,
     attachedAssets,
     setAttachedAssets,
+    options,
+    activePresetId,
+    applyPreset,
+    patchOptions,
   }), [
     aspect, autoJob, baton, brandId, brands, brief, busy, composeProject,
-    generateScript, generateVoice, health, minFree, outputsVersion, project, refreshOutputs,
+    generateScript, generateVoice, health, minFree, options, activePresetId,
+    applyPreset, patchOptions, outputsVersion, project, refreshOutputs,
     renderJob, runAuto, scriptLoading, startRender, topic, vram, voiceLoading,
   ]);
 }

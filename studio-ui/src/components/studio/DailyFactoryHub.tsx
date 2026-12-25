@@ -26,6 +26,7 @@ import { buildRichStoryboardFromScriptPackage } from '@/lib/content-factory-stor
 import { SceneReel, type SceneReelProps } from '../../../../remotion-engine/src/compositions/SceneReel';
 import type { UnifiedScene as EngineScene, SceneType as EngineSceneType } from '../../../../remotion-engine/src/schemas/scene.schema';
 import { DailyFactorySocialKitCard } from './DailyFactorySocialKitCard';
+import { PolishTogglePills, PresetSelectorRow, SrtDownloadButton } from './CommercialPresets';
 
 const ASPECT_DIMS: Record<string, { w: number; h: number }> = {
   '9:16': { w: 1080, h: 1920 },
@@ -43,7 +44,7 @@ const ENGINE_EFFECTS = new Set<string>([
   'typewriter-subtitle', 'text-highlight', 'animated-list', 'glitch-text',
   'camera-shake', 'cross-dissolve', 'clock-wipe', 'slide-wipe',
   'lower-third', 'end-card', 'subscribe-reminder', 'quote-card',
-  'whiteboard-reveal', 'screenshot-frame',
+  'whiteboard-reveal', 'screenshot-frame', 'screen-studio',
 ]);
 
 /** يحوّل مشاهد خط الإنتاج إلى مشاهد المحرك بأمان — القيم كما وردت (لا اختلاق). */
@@ -64,6 +65,8 @@ function toEngineScenes(
       subtext: s.subtext ? String(s.subtext).slice(0, 500) : undefined,
       data: data.length ? data : undefined,
       durationSec: Math.max(0.5, Math.min(60, Number(s.durationSec) || 3)),
+      image: s.image ? String(s.image).slice(0, 500) : undefined,
+      focus: (s.focus && typeof s.focus === 'object' ? s.focus : undefined) as never,
     };
   });
 }
@@ -77,6 +80,9 @@ interface OutputProject {
   rel_dir: string;
   has_video: boolean;
   has_audio: boolean;
+  has_mastered?: boolean;
+  has_srt?: boolean;
+  srt_url?: string | null;
   files: { name: string; size_bytes: number; url: string }[];
 }
 
@@ -160,10 +166,12 @@ export function DailyFactoryHub({ pipeline, onOpenInEditor }: {
         brandName: brand?.name_en || brand?.name_ar || project.brandId,
         palette: 'dark',
         disclaimer: brand?.disclaimer_ar,
+        transition: pipeline.options.transition,
       },
       subtitles: [],
+      captionWords: pipeline.options.karaoke ? project.captionWords : undefined,
     };
-  }, [project, brand]);
+  }, [project, brand, pipeline.options.transition, pipeline.options.karaoke]);
 
   const openInEditor = () => {
     if (!project) return;
@@ -181,6 +189,28 @@ export function DailyFactoryHub({ pipeline, onOpenInEditor }: {
 
   return (
     <div className="space-y-4" dir="rtl">
+      {/* Wave 3 — القوالب التجارية بنقرة واحدة (0 كتابة) */}
+      <Card className="border-amber-800/40">
+        <CardContent className="pt-4 space-y-3">
+          <PresetSelectorRow
+            activePresetId={pipeline.activePresetId}
+            disabled={pipeline.busy}
+            onApply={pipeline.applyPreset}
+          />
+          <div className="border-t border-zinc-800/70 pt-3">
+            <PolishTogglePills
+              opts={pipeline.options}
+              disabled={pipeline.busy}
+              onPatch={pipeline.patchOptions}
+            />
+          </div>
+          <p className="text-[10px] text-zinc-500 leading-relaxed">
+            كل الخيارات رسومية بالكامل — تُطبّق تلقائياً على الصوت والريندر القادمين
+            (كاريوكي من ملف الترجمة الحقيقي، والصوت الإذاعي EBU R128 بـ FFmpeg صفر VRAM).
+          </p>
+        </CardContent>
+      </Card>
+
       {/* الجاهزية الصادقة — لا إخفاء لأي نقص (Rule 27) */}
       <Card className="border-teal-800/40">
         <CardContent className="pt-4 space-y-3">
@@ -342,6 +372,9 @@ export function DailyFactoryHub({ pipeline, onOpenInEditor }: {
                   </Button>
                 </a>
               )}
+              {project.mp4Url && (
+                <SrtDownloadButton srtUrl={project.srtUrl} filename={`${project.projectId}.srt`} />
+              )}
             </div>
             {project.mp4Url && (
               <div className="rounded-xl overflow-hidden bg-black/60 max-w-md mx-auto border border-zinc-800">
@@ -390,7 +423,16 @@ export function DailyFactoryHub({ pipeline, onOpenInEditor }: {
                   {o.brand_id && <Badge variant="outline" className="text-[9px] border-zinc-700 text-zinc-400">{o.brand_id}</Badge>}
                   {o.aspect && <Badge variant="outline" className="text-[9px] border-zinc-700 text-zinc-400" dir="ltr">{o.aspect}</Badge>}
                   {o.has_video && <Badge className="text-[9px] bg-emerald-600/90 text-white">MP4</Badge>}
-                  {o.has_audio && <Badge className="text-[9px] bg-teal-600/90 text-white">صوت</Badge>}
+                  {o.has_mastered && <Badge className="text-[9px] bg-teal-600/90 text-white">صوت إذاعي</Badge>}
+                  {o.has_audio && !o.has_mastered && <Badge className="text-[9px] bg-teal-600/90 text-white">صوت</Badge>}
+                  {o.has_srt && <Badge variant="outline" className="text-[9px] border-teal-700 text-teal-400">SRT</Badge>}
+                  {o.has_srt && (
+                    <SrtDownloadButton
+                      srtUrl={o.srt_url}
+                      filename={`${o.project_id}.srt`}
+                      size="xs"
+                    />
+                  )}
                 </div>
                 <div className="flex flex-wrap gap-2">
                   {o.files.map((f) => (

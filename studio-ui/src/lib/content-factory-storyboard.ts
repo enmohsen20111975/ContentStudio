@@ -34,6 +34,10 @@ export interface UnifiedScene {
   subtext?: string;
   data?: UnifiedDataItem[];
   durationSec?: number;
+  /** صورة/لقطة للمشهد (تُستخدم في image/screenshot — موجودة في backend). */
+  image?: string;
+  /** تركيز الزوم لإطار Screen-Studio (walkthrough_manifest.json). */
+  focus?: Record<string, unknown>;
 }
 
 /** حزمة السكريبت كما تعيدها نقاط /api/pipeline/script و /api/pipeline/auto. */

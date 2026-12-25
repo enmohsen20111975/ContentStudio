@@ -17,6 +17,7 @@ import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { cn } from '@/lib/utils';
 import type { StudioPipeline } from '@/lib/use-studio-pipeline';
+import { PresetSelectorRow } from './CommercialPresets';
 
 const ASPECTS: { id: '9:16' | '16:9' | '1:1'; label: string }[] = [
   { id: '9:16', label: 'ريلز' },
@@ -64,6 +65,16 @@ export function StudioBar({ p }: { p: StudioPipeline }) {
 
   return (
     <div className="border-b border-zinc-800 ad-studio-bg-soft" dir="rtl">
+        {/* Wave 3 — صف القوالب التجارية (نسخة مضغوطة بنقرة واحدة — 0 كتابة) */}
+        <div className="px-3 pt-2">
+          <PresetSelectorRow
+            activePresetId={p.activePresetId}
+            disabled={busy}
+            compact
+            onApply={p.applyPreset}
+          />
+        </div>
+
         {/* الصف الأول: الهوية + البراند + المقاس + VRAM */}
         <div className="flex flex-wrap items-center gap-2.5 px-3 py-2">
           <div className="flex items-center gap-2">

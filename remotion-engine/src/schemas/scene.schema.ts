@@ -31,9 +31,38 @@ export const SceneEffectSchema = z.enum([
   'typewriter-subtitle', 'text-highlight', 'animated-list', 'glitch-text',
   'camera-shake', 'cross-dissolve', 'clock-wipe', 'slide-wipe',
   'lower-third', 'end-card', 'subscribe-reminder', 'quote-card',
-  'whiteboard-reveal', 'screenshot-frame',
+  'whiteboard-reveal', 'screenshot-frame', 'screen-studio',
 ]);
 export type SceneEffect = z.infer<typeof SceneEffectSchema>;
+
+/** انتقالات المشاهد السينمائية (Wave 3) — بلا تغيير رياضيات المدة الكلية. */
+export const SceneTransitionSchema = z.enum(['none', 'fade', 'slide', 'wipe']);
+export type SceneTransition = z.infer<typeof SceneTransitionSchema>;
+
+/** كلمة كاريوكي بتوقيت بالملي ثانية — من captions_words.json حصراً (Rule 27). */
+export const CaptionWordSchema = z.object({
+  word: z.string().min(1).max(60),
+  startMs: z.number().int().min(0),
+  endMs: z.number().int().min(1),
+});
+export type CaptionWord = z.infer<typeof CaptionWordSchema>;
+
+/**
+ * تركيز الزوم وإحداثيات النقر لإطار Screen-Studio (Wave 3).
+ * x/y نسب 0..1 داخل الصورة، zoom معامل 1..3، clicks نقاط النقر الفعلية
+ * القادمة من walkthrough_manifest.json (بإحداثيات نسبية + لحظة بالثواني).
+ */
+export const ScreenFocusSchema = z.object({
+  x: z.number().min(0).max(1).optional(),
+  y: z.number().min(0).max(1).optional(),
+  zoom: z.number().min(1).max(3).optional(),
+  clicks: z.array(z.object({
+    x: z.number().min(0).max(1),
+    y: z.number().min(0).max(1),
+    atSec: z.number().min(0).max(120),
+  })).max(12).optional(),
+}).strict().optional();
+export type ScreenFocus = z.infer<typeof ScreenFocusSchema>;
 
 /** نقطة بيانات للرسوم البيانية (قيم حقيقية فقط — Rule 27: لا بيانات وهمية في الإنتاج). */
 export const DataPointSchema = z.object({
@@ -84,6 +113,8 @@ export const UnifiedSceneSchema = z.object({
   data: z.array(DataPointSchema).max(20).optional(),
   /** مسارات رسم السبورة (للتأثير whiteboard-reveal فقط). */
   paths: z.array(DrawingPathSchema).max(40).optional(),
+  /** تركيز الزوم/النقر لإطار Screen-Studio (walkthrough_manifest.json). */
+  focus: ScreenFocusSchema,
   /** مواصفة اللقطة الحية (لنوع screenshot فقط — يملؤها capture_screens.py قبل الرندر). */
   capture: CaptureSpecSchema.optional(),
   /** مدة المشهد بالثواني (3 افتراضياً — تُحتسب المدة الكلية من مجموعها). */
@@ -104,6 +135,8 @@ export const SceneReelSettingsSchema = z.object({
   palette: z.string().max(30).optional(),
   font: z.string().max(30).optional(),
   disclaimer: z.string().max(400).optional(),
+  /** انتقال المشاهد السينمائي — none يحافظ على السلوك القديم حرفياً. */
+  transition: SceneTransitionSchema.optional(),
 }).strict();
 export type SceneReelSettings = z.infer<typeof SceneReelSettingsSchema>;
 

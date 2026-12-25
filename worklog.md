@@ -1,10 +1,61 @@
 # worklog.md — سجل العمل المستمر في ContentStudio
 
-> آخر تحديث: 2026-12-25 — **Wave 2: الحصاد الشامل للمشاريع + التصوير الحي (Universal Project Harvester & Live Screen Capture)** — مكتمل ومُتحقَّق منه ومُدفَع على `main`.
+> آخر تحديث: 2026-12-25 — **Wave 3: القفزة التجارية ومستوى الوكالات (Commercial Polish & Agency Pipeline)** — مكتمل ومُتحقَّق منه فعلياً (رندر حقيقي + ffprobe) وجاهز للدفع على `main`.
 
 ---
 
-## Wave 2 — محرك ربط وقراءة وتصوير كل المشاريع (هذا التسليم)
+## Wave 3 — القفزة التجارية ومستوى الوكالات (هذا التسليم)
+
+### المخرج 3.1 — هندسة الصوت الإذاعية + Auto-Ducking (`core/audio/mastering.py` — 226 سطراً)
+- **FFmpeg خالص — 0 VRAM بالتصميم**: قص الصمت الميت بنعومة (`silenceremove` عتبة -45dB مع حفظ 120/180ms لحماية حروف العربية) → معايرة البث العالمي **EBU R128** (`loudnorm=I=-14:TP=-1.5:LRA=11`) **بتمريرين** (تمرير قياس + تطبيق خطي؛ عند فشل تحليل القياس: تمرير واحد ديناميكي **مُعلَن بصدق** في warnings).
+- **Auto-Ducking**: دمج موسيقى خلفية (loop عبر `stream_loop`) مع `sidechaincompress` (threshold=0.03/ratio=8/attack=20ms/release=350ms) — الموسيقى تنخفض تلقائياً ~16–18dB عند كلام المذيع وترتفع بنعومة في الوقفات؛ المزج `amix duration=first:normalize=0` ينتهي مع نهاية الصوت بالضبط.
+- المخرج: `voice_mastered.mp3` داخل مجلد المشروع + `duration_sec` عبر ffprobe؛ **سقوط رشيق صادق**: غياب ffmpeg/فشل أمر = `ok=False` + رسالة عربية — الصوت الخام يبقى أساس التسليم (لا ملف مزيّف إطلاقاً).
+- مُربوطة تلقائياً بعد Habibi-TTS في `run_voice_stage` (وعبر `/api/pipeline/auto`) + نقطة مستقلة `POST /api/pipeline/master-audio` (في موجّه `backend/routers/media.py`) تعيد الترجمة على المدة الجديدة بعد القص.
+
+### المخرج 3.2 — ترجمة الكاريوكي كلمة بكلمة + SRT (`core/audio/captions.py` — 201 سطراً + `KaraokeCaptions.tsx` — 150 سطراً)
+- **Mode A** (`faster-whisper` مثبّت): محاذاة كلمات حقيقية من الصوت على **CPU حصراً** (`device="cpu", compute_type="int8"` — 0 VRAM).
+- **Mode B** (الغائب → الحتمي الأوفلاين): توزيع الكلمات العربية موزوناً بطول الكلمات + وقفات الترقيم (قوية 5 / ناعمة 2) عبر `duration_sec` — معلَّم `mode: "deterministic"` بصدق (Rule 27) و100% قابل للتكرار.
+- المخرجات في مجلد المشروع: `captions_words.json` (`[{word, startMs, endMs}]`) + **`subtitles.srt`** بصيغة `00:00:00,000 --> ` القياسية (أسطر 3–5 كلمات تنتهي عند الترقيم القوي).
+- **KaraokeCaptions.tsx** (أسلوب CapCut/Hormozi RTL): سطر واحد في المنطقة الآمنة، الكلمة المنطوقة بلون **emerald-400/amber-400** مع `spring()` pop وخلفية حبّة داكنة عالية التباين؛ يُعرض داخل `SceneReel` فوق كل المشاهد **فقط** عند توفر `captionWords` حقيقية (يحل محل `SubtitleOverlay` القديمة — إصلاح طبقي: كانت الترجمة تُرسم تحت خلفيات المشاهد المعتِمة).
+- مُربوطة في `/api/pipeline/voice` و`/api/pipeline/auto`: كل مشروع مُصوَّر يحصل تلقائياً على الملفين + `srt_url` في project.json و`/api/outputs` (+ `has_srt`)؛ نقطة مستقلة `POST /api/pipeline/captions` عند تحرير السكربت بعد الصوت.
+
+### المخرج 3.3 — جالب B-Roll التجاري بكاش محلي (`core/media/broll_fetcher.py` — 262 سطراً)
+- Pexels/Pixabay عبر **urllib من المكتبة القياسية** (صفر تبعيات جديدة — المادة 4)؛ المفاتيح من البيئة حصراً (`PEXELS_API_KEY`/`PIXABAY_API_KEY` — Rule 61: لا مفتاح داخل أي ملف).
+- كاش محلي `outputs/broll_cache/`: ملفات باسم sha1(url) + فهرس JSON لكل استعلام — **الاستعلام المتكرر يحمّل صفر بايت** ويعيد مساراته الجاهزة.
+- غياب المفتاح/فشل الشبكة = حالة عربية صادقة + قائمة فارغة — **صفر انهيار وصفر روابط مختلقة** (مُتحقَّق في الاختبار الدخاني).
+- نقاط الواجهة: `POST /api/media/broll/search` (بحث + تنزيل للكاش + `public_url` عبر mount /api/outputs) و`POST /api/media/broll/attach` (إرفاق يدوي)؛ وعند `auto_broll=true` في خط الإنتاج تُرفق وسائط الكاش **للمشاهد الخالية من صورة/لقطة فقط** مع staging تلقائي إلى `public/studio/<pid>/` ليفهمه staticFile — وبلا مفتاح رسالة صادقة في سجل الرندر والمشاهد لا تُمس حرفياً.
+
+### المخرج 3.4 — إطار Screen-Studio السينمائي (`ScreenStudioFrame.tsx` — 210 أسطراً)
+- إطار نافذة macOS/Studio: خلفية متدرجة داكنة ناعمة (emerald/teal/zinc)، شريط رأس بثلاث نقاط **بألوان الهوية المسموحة** (rose/amber/emerald بدل الأحمر/الأصفر/الأخضر)، ظل عميق، دخول `spring()` ناعم.
+- **Zoom Follows the Click**: رياضيات الكاميرا مُعاد استخدامها **كانونياً** من `WalkthroughElement.computeWalkthroughCamera` (Rule 28 — لا نسخة ثانية) + مؤشر ناعم ينزلق بين نقاط النقر (من `walkthrough_manifest.json` عبر `scene.focus.clicks` بحلقة نقر نابضة amber).
+- يدعم صوراً **وفيديو** (MP4/WEBM عبر `OffthreadVideo`)؛ بلا وسط = حالة انتظار عربية صادقة (Rule 27).
+- مسجّل على العقد الواحد (Rule 73): `'screen-studio'` في `scene.schema.ts` (مع `ScreenFocusSchema` الجديد) + `effects/index.ts` + `SceneReel.buildEffectProps` + **`backend/server.py::SCENE_EFFECTS`** — وعند `screen_studio_frame=true` يستبدل الخلفية `screenshot-frame` في نسخة الرندر فقط (project.json المعتمد لا يُلمس).
+
+### المخرج 3.5 — انتقالات سينمائية + 3 قوالب بنقرة + مفاتيح رسومية
+- **انتقالات `fade | slide | wipe` في `SceneReel.tsx`** (بديل فرع «أو» بالتكليف): انتقال دخول حتمي داخل أول 12 فريماً من كل مشهد — **صفر تغيير في رياضيات المدة الكلية** (بلا overlap يكسر مزامنة التعليق الصوتي)؛ `@remotion/transitions` جُرّبت ثم استُبعدت عمداً لأن `TransitionSeries` يقصّر المدة الكلية بالتداخلات — القرار موثق للحفاظ على تزامن الصوت. `settings.transition` في المخطط، `'none'` يحافظ على السلوك القديم حرفياً للتركيبات السابقة.
+- **القوالب الثلاثة بنقرة واحدة** (`lib/commercial-presets.ts` مصدر وحيد + `CommercialPresets.tsx`): 🚀 إعلان منتج SaaS (Screen-Studio + كاريوكي + صوت إذاعي) · 📈 ريلز أرقام وترند (9:16 + slide + B-Roll) · 🎓 شرح علمي/هندسي 16:9 (wipe + بدون كاريوكي) — صف مضغوط في `StudioBar` وصف كامل في `DailyFactoryHub`، يضبط المقاس + كل الخيارات دفعة واحدة.
+- **مفاتيح اللمسة الرسومية 100%** (حبوب ON/OFF — صفر كتابة): كاريوكي الكلمات · هندسة الصوت الإذاعية · إطار Screen-Studio · B-Roll تلقائي + مبدّل الانتقال (تلاشٍ/انزلاق/مسح/بدون)؛ كلها تتدفق عبر `options` في `/api/pipeline/voice` و`/render` و`/auto` (`RenderOptions` في server.py).
+- **زر «تحميل الترجمة SRT»**: بجانب زر تحميل MP4 في مصنع اليوم + في كل صف بصفحة سجل المخرجات (يظهر بصدق فقط عند وجود الملف — `srt_url`/`has_srt` من `/api/outputs`) + شارات «صوت إذاعي» و«SRT».
+- إصلاح هوية إضافي: مؤشر آلة الكاتبة كان `#60a5fa` (أزرق — مخالفة المادة 8) → `#34d399` emerald.
+
+### فصل نظيف (SRP)
+- `backend/projects_store.py` (load/save project.json — نسخة واحدة حصراً Rule 28، بلا استيراد دائري) و`backend/media_paths.py` (حل مسارات الوسائط الداخلية بمنع اجتياز المسارات)؛ `backend/routers/media.py` (178 سطراً) يحمل نقاط اللمسة التجارية — server.py استقبل التوصيل فقط وارتفع إلى 1247 سطراً.
+- كل ملف جديد ≤ 262 سطراً (قيد SRP)؛ `check:python` يغطي 25 ملفاً Python.
+
+### التحقق (تشغيل فعلي — بلا False Positives)
+- `bun run check:all` = **0 أخطاء** (`py_compile` على 25 ملفاً + `tsc --noEmit` للمحرك والواجهة) · `bun run build` = **نجاح كامل** (343 kB، 4 صفحات).
+- `bun run test:wave3` (`scripts/test_wave3_smoke.py`) = **15 تحقيقاً ناجحاً**:
+  - mastering: WAV مولَّد فعلياً (نغمة + صمت ميت طرفين) → `voice_mastered.mp3` **مُتحقَّق بـ ffprobe** (mp3، 1.88s < 2.50s — الصمت قُصّ بنعومة، بلا تحذير single-pass = two-pass EBU R128 نجح)؛ مسار الكتم: مزيج ينتهي مع الصوت (duration=first)؛ بلا ملف → `ok=False` + رسالة + لا مخرجات مختلقة.
+  - captions: 18 كلمة عربية بتوقيتات متزايدة داخل 8s بالضبط؛ SRT بـ 6 مقاطع بالصيغة `00:00:00,000 -->` القياسية؛ الوضع الحتمي مُعلَن (whisper غير مثبّت في بيئة التحقق)؛ الملفان مكتوبان فعلياً.
+  - broll: بلا مفتاح → ok=False + رسالة عربية + قائمة فارغة؛ `attach_auto_broll` صفر إضافات والمشاهد متطابقة حرفياً قبل/بعد.
+  - العقد الواحد: `'screen-studio'` في SCENE_EFFECTS + schema + registry + SceneReel.
+- **رندر حقيقي مُتحقَّق بصرياً + ffprobe**: مقطع `SceneReel` 1080×1920 h264 yuv420p 7s/210 فريماً بمشهد `screen-studio` (زوم تتبع النقر + مؤشر ناعم) + مشهد hook + `captionWords` من التوزيع الحتمي + `transition: slide` — الإطارات المستخرجة تُظهر الكاريوكي مُضاءً على الكلمة المنطوقة والإطار الاستوديو كاملاً (أُصلح أثناء التحقق: تكرار نص المشهد فوق الإطار، وطبقة الكاريوكي تحت الخلفيات المعتِمة، وتصادم الفوتر — كلها مُصلَحة ومُعاد التحقق منها برندر جديد).
+- حدود صادقة: `faster-whisper` اختياري غير مثبّت في بيئة التحقق (المسار الحتمي شغّال ومُعلَن)؛ B-Roll الفعلي يتطلب مفتاح API على جهاز المالك (حالة الغياب مُتحقَّقة ومُختبَرة)؛ رندر المحرر اليدوي (GenericAdReel) خارج نطاق Wire 3 حرفياً كما في التكليف.
+
+---
+
+
+## Wave 2 — محرك ربط وقراءة وتصوير كل المشاريع (مكتمل ومُتحقَّق)
 
 ### المخرج 2.1 — سجل مصادر المشاريع `core/harvester/sources.py` + API
 - CRUD كامل (`load/get/create/update/delete_sources`) على `config/project_sources.local.json` — يُنشأ فارغاً تلقائياً إن غاب، ومستبعد من Git (`.gitignore` يغطيه)، مع `config/project_sources.example.json` نظيف بـ 3 نماذج (`invist_egx`/`engineering`/`education`) بعناصر نائبة فقط (Rule 61 — لا مسارات شخصية).

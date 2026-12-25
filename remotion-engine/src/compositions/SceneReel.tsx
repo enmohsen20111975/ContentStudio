@@ -16,14 +16,16 @@
  */
 import React from 'react';
 import {
-  AbsoluteFill, Audio, Img, Sequence, interpolate, staticFile,
+  AbsoluteFill, Audio, Img, Sequence, interpolate, spring, staticFile,
   useCurrentFrame, useVideoConfig,
 } from 'remotion';
 import { resolveEffectComponent } from '../effects';
 import { resolvePalette, type Palette } from '../presets/colors';
 import { FONTS } from '../presets/fonts';
+import { KaraokeCaptions } from '../components/KaraokeCaptions';
 import {
-  DEFAULT_EFFECT_BY_TYPE, type SceneEffect, type SceneReelSettings, type UnifiedScene,
+  DEFAULT_EFFECT_BY_TYPE, type SceneEffect, type SceneReelSettings, type SceneTransition,
+  type UnifiedScene,
 } from '../schemas/scene.schema';
 
 export interface SubtitleCue { start: number; end: number; text: string; }
@@ -114,6 +116,8 @@ export type SceneReelProps = {
   voiceoverUrl?: string;
   voiceoverDurationSec?: number;
   subtitles?: SubtitleCue[];
+  /** كاريوكي كلمة بكلمة — من captions_words.json (يحل محل SubtitleOverlay). */
+  captionWords?: { word: string; startMs: number; endMs: number }[];
 };
 
 /** يحل مسار الصورة: اسم ملف بسيط → staticFile، أو URL كامل كما هو. */
@@ -167,6 +171,15 @@ function buildEffectProps(scene: UnifiedScene, effect: SceneEffect, pal: Palette
         accentColor: pal.accent,
         bgColor: pal.bg,
       };
+    case 'screen-studio':
+      return {
+        imageUrl: scene.image,
+        title: scene.text,
+        subtext: scene.subtext,
+        accent: pal.accent,
+        background: pal.bg,
+        focus: scene.focus,
+      };
     case 'typewriter-subtitle': return { text: scene.text };
     case 'text-highlight':  return { text: scene.text };
     case 'glitch-text':     return { text: scene.text };
@@ -184,7 +197,42 @@ function buildEffectProps(scene: UnifiedScene, effect: SceneEffect, pal: Palette
   }
 }
 
-const IMAGE_EFFECTS: ReadonlySet<string> = new Set(['ken-burns', 'parallax-pan', 'zoom-pulse', 'screenshot-frame']);
+const IMAGE_EFFECTS: ReadonlySet<string> = new Set(['ken-burns', 'parallax-pan', 'zoom-pulse', 'screenshot-frame', 'screen-studio']);
+
+const CL = { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' } as const;
+
+/** عدد فريمات انتقال الدخول — داخل مدة المشهد نفسها (بلا تغيير المدة الكلية). */
+const TRANSITION_FRAMES = 12;
+
+/**
+ * Wave 3 — انتقال دخول المشهد السينمائي (fade | slide | wipe).
+ * حتمي 100%: يتحرك داخل أول فريمات المشهد حصراً — مجموع المشاهد وزمن الصوت
+ * يبقيان متطابقين حرفياً (بلا overlap يكسر مزامنة التعليق الصوتي).
+ */
+const SceneTransition: React.FC<{ kind: SceneTransition; children: React.ReactNode }> = ({ kind, children }) => {
+  const frame = useCurrentFrame();
+  const { fps } = useVideoConfig();
+  if (!kind || kind === 'none') return <React.Fragment>{children}</React.Fragment>;
+  const t = spring({ frame, fps, durationInFrames: TRANSITION_FRAMES, config: { damping: 200, mass: 0.9 } });
+  if (kind === 'fade') {
+    return <AbsoluteFill style={{ opacity: interpolate(t, [0, 1], [0, 1], CL) }}>{children}</AbsoluteFill>;
+  }
+  if (kind === 'slide') {
+    // انزلاق من اليسار (اتجاه القراءة العربية) مع تلاشٍ خفيف
+    return (
+      <AbsoluteFill style={{
+        opacity: interpolate(t, [0, 1], [0.3, 1], CL),
+        transform: `translateX(${interpolate(t, [0, 1], [-90, 0], CL)}px)`,
+      }}>{children}</AbsoluteFill>
+    );
+  }
+  // wipe — كشف من اليمين لليسار (inset يسار يتقلص — اتجاه القراءة العربية)
+  return (
+    <AbsoluteFill style={{ clipPath: `inset(0 0 0 ${interpolate(t, [0, 1], [100, 0], CL)}%)` }}>
+      {children}
+    </AbsoluteFill>
+  );
+};
 
 /** مشهد واحد: التأثير + طبقة شارة المصدر فوق الصور + نص علوي للصور. */
 const SceneRenderer: React.FC<{
@@ -221,8 +269,9 @@ const SceneRenderer: React.FC<{
           </div>
         </div>
       )}
-      {/* نص علوي فوق الصور (عناوين مشاهد اللقطات) — موضع متجاوب حسب المقاس */}
-      {isImageEffect && scene.text && (
+      {/* نص علوي فوق الصور (عناوين مشاهد اللقطات) — موضع متجاوب حسب المقاس.
+          screen-studio يعرض النص بنفسه داخل النافذة — لا تكرار فوق الكاريوكي (Wave 3). */}
+      {isImageEffect && effectId !== 'screen-studio' && scene.text && (
         <div style={{
           position: 'absolute', bottom: layout.imageTextBottom, left: 0, right: 0,
           textAlign: 'center', padding: `0 ${layout.imageTextPadX}px`,
@@ -276,6 +325,8 @@ export const SceneReel: React.FC<SceneReelProps> = (p) => {
   const layout = getAspectLayout(width, height);
   const pal = resolvePalette(p.settings?.palette);
   const fontStack = (p.settings?.font && FONTS[p.settings.font]?.stack) || FONTS.cairo.stack;
+  const transition: SceneTransition = p.settings?.transition ?? 'none';
+  const karaokeActive = Boolean(p.captionWords && p.captionWords.length > 0);
 
   const sceneFrames = p.scenes.map((s) => Math.max(Math.round((s.durationSec ?? 3) * fps), 1));
   const totalFrames = p.durationInFrames ?? sceneFrames.reduce((a, b) => a + b, 0);
@@ -285,7 +336,6 @@ export const SceneReel: React.FC<SceneReelProps> = (p) => {
   return (
     <AbsoluteFill style={{ background: pal.bg }}>
       {p.voiceoverUrl && <Audio src={resolveImg(p.voiceoverUrl)} />}
-      <SubtitleOverlay subtitles={p.subtitles ?? []} accentColor={pal.accent} textColor={pal.text} fontStack={fontStack} />
 
       {/* شريط علوي رفيع: العلامة + العداد النسبي */}
       {p.settings?.brandName && (
@@ -305,7 +355,9 @@ export const SceneReel: React.FC<SceneReelProps> = (p) => {
         cursor += sceneFrames[i];
         return (
           <Sequence key={scene.id || i} from={from} durationInFrames={sceneFrames[i]}>
-            <SceneRenderer scene={scene} pal={pal} fontStack={fontStack} />
+            <SceneTransition kind={transition}>
+              <SceneRenderer scene={scene} pal={pal} fontStack={fontStack} />
+            </SceneTransition>
           </Sequence>
         );
       })}
@@ -314,6 +366,20 @@ export const SceneReel: React.FC<SceneReelProps> = (p) => {
         <Sequence from={cursor} durationInFrames={totalFrames - cursor}>
           <AbsoluteFill style={{ background: pal.bg }} />
         </Sequence>
+      )}
+
+      {/* طبقات الترجمة فوق كل المشاهد — الكاريوكي يحل محل الترجمة القديمة
+          عند توفر كلمات حقيقية من captions_words.json (Wave 3) */}
+      {karaokeActive ? (
+        <KaraokeCaptions
+          words={p.captionWords!}
+          activeColor={pal.accent.startsWith('#f') || pal.accent.startsWith('#F') ? '#fbbf24' : '#34d399'}
+          fontStack={fontStack}
+          // الكاريوكي أخفض من الترجمة القديمة (نمط Hormozi — أسفل الأمان) — يترك فوتر إطار Screen-Studio حراً
+          padBottom={Math.round(layout.subtitlePadBottom * 0.62)}
+        />
+      ) : (
+        <SubtitleOverlay subtitles={p.subtitles ?? []} accentColor={pal.accent} textColor={pal.text} fontStack={fontStack} />
       )}
     </AbsoluteFill>
   );

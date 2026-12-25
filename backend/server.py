@@ -47,6 +47,11 @@ from core.vram_baton import VRAMBaton, get_gpu_vram_mb, load_config  # noqa: E40
 from core.brand_registry import list_brands, load_brand_adapter  # noqa: E402
 from content_factory.script_writer import validate_script_against_facts  # noqa: E402
 from backend.jobs import BATON, JOBS, Job, job_events_stream, start_job  # noqa: E402
+from backend.media_paths import resolve_media_file  # noqa: E402
+from backend.projects_store import load_project_payload, save_project_payload  # noqa: E402
+from core.audio import captions as captions_mod  # noqa: E402
+from core.audio.mastering import master_voice  # noqa: E402
+from core.media.broll_fetcher import attach_auto_broll, has_any_api_key  # noqa: E402
 
 CFG = load_config()
 OUTPUTS_DIR = ROOT / "outputs"
@@ -81,7 +86,7 @@ SCENE_EFFECTS = {
     "typewriter-subtitle", "text-highlight", "animated-list", "glitch-text",
     "camera-shake", "cross-dissolve", "clock-wipe", "slide-wipe",
     "lower-third", "end-card", "subscribe-reminder", "quote-card",
-    "whiteboard-reveal", "screenshot-frame",
+    "whiteboard-reveal", "screenshot-frame", "screen-studio",
 }
 DEFAULT_EFFECT_BY_TYPE = {
     "hook": "typewriter-subtitle",
@@ -276,11 +281,7 @@ def _new_project_dir(brand_id: str) -> tuple[str, Path]:
 
 
 def _save_project(pdir: Path, payload: Dict[str, Any]) -> None:
-    (pdir / "project.json").write_text(
-        json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
-    (pdir / "scenes.json").write_text(
-        json.dumps({"scenes": payload.get("scenes", [])}, ensure_ascii=False, indent=2),
-        encoding="utf-8")
+    save_project_payload(pdir, payload)  # النسخة الوحيدة في backend/projects_store.py (Rule 28)
 
 
 def _build_social_kit(brand: Dict[str, Any], aspect: str, topic: str, title: str) -> Dict[str, str]:
@@ -330,16 +331,7 @@ def _compose_project(project_id: str, pdir: Path, brand_id: str, aspect: str,
     }
 
 
-def load_project_payload(project_id: str) -> Dict[str, Any]:
-    """يجد project.json بالمعرّف داخل شجرة outputs (براند/تاريخ/معرّف)."""
-    hits = sorted(OUTPUTS_DIR.glob(f"*/*/{project_id}/project.json"))
-    if not hits:
-        raise HTTPException(status_code=404, detail=f"المشروع غير موجود: {project_id}")
-    pdir = hits[0].parent
-    project = json.loads(pdir.joinpath("project.json").read_text(encoding="utf-8"))
-    project["dir"] = str(pdir)
-    project["rel_dir"] = f"{pdir.parent.parent.name}/{pdir.parent.name}/{project_id}"
-    return project
+# load_project_payload مستوردة من backend/projects_store.py — نسخة واحدة حصراً (Rule 28)
 
 
 def run_script_stage(brand_id: str, aspect: str, topic: str, brief: str,
@@ -475,8 +467,17 @@ def ensure_vram_for_tts(job: Optional[Job] = None) -> Dict[str, int]:
 
 
 def run_voice_stage(project_id: str, text: str, voice: str,
-                    job: Optional[Job] = None) -> Dict[str, Any]:
-    """المرحلة 2ب — Habibi-TTS EGY عبر .venv-gpu كـ Subprocess معزول."""
+                    job: Optional[Job] = None,
+                    master_audio: bool = True,
+                    music_src: Optional[str] = None,
+                    karaoke_captions: bool = True) -> Dict[str, Any]:
+    """المرحلة 2ب — Habibi-TTS EGY عبر .venv-gpu كـ Subprocess معزول.
+
+    Wave 3 بعد التوليد مباشرة (0 VRAM — CPU حصراً):
+      - هندسة إذاعية: قص صمت + EBU R128 + دمج موسيقى مع Auto-Ducking (اختياري).
+      - ترجمة كاريوكي: captions_words.json + subtitles.srt (whisper أو حتمي).
+    كل فشل هنا سقوط رشيق صادق — الصوت الخام يبقى أساس التسليم دائماً.
+    """
     project = load_project_payload(project_id)
     pdir = Path(project["dir"])
     out_mp3 = pdir / "voiceover.mp3"
@@ -523,10 +524,66 @@ def run_voice_stage(project_id: str, text: str, voice: str,
     pub_dst.mkdir(parents=True, exist_ok=True)
     shutil.copy2(out_mp3, pub_dst / "voiceover.mp3")
 
+    # ── Wave 3: هندسة الصوت الإذاعية + Auto-Ducking (FFmpeg خالص — 0 VRAM) ──
+    mastering_warnings: List[str] = []
+    mastered = False
+    if master_audio:
+        if job:
+            job.emit("audio", "هندسة الصوت الإذاعية: قص الصمت + معايرة EBU R128"
+                     + (" + دمج موسيقى بكتم تلقائي" if music_src else ""), 58)
+        music = resolve_media_file(music_src or "", CFG["render"]["engine_dir"]) if music_src else None
+        if music_src and music is None:
+            mastering_warnings.append("رابط الموسيقى غير صالح — الإهمال بأمان (الأصول الداخلية حصراً)")
+        mres = master_voice(out_mp3, pdir, music_path=music)
+        if mres.get("ok"):
+            mastered = True
+            if mres.get("duration_sec"):
+                duration = float(mres["duration_sec"])
+            shutil.copy2(pdir / "voice_mastered.mp3", pub_dst / "voice_mastered.mp3")
+            mastering_warnings.extend(mres.get("warnings", []))
+            if job:
+                job.emit("audio", f"الصوت المُعايَر جاهز ({mres.get('mode')}) — "
+                         f"المدة {duration:.1f} ثانية", 59)
+        else:
+            mastering_warnings.append(mres.get("message_ar") or "فشل هندسة الصوت — الصوت الخام أساس التسليم")
+            if job:
+                job.emit("audio", mastering_warnings[-1], 59)
+
+    # ── Wave 3: ترجمة الكاريوكي كلمة بكلمة + SRT (0 VRAM) ──
+    cap: Dict[str, Any] = {}
+    captions_words: List[Dict[str, Any]] = []
+    if karaoke_captions:
+        if job:
+            job.emit("captions", "توليد ترجمة الكاريوكي كلمة بكلمة + ملف SRT…", 60)
+        cap_audio = pdir / "voice_mastered.mp3" if mastered else out_mp3
+        cap = captions_mod.generate_captions(cap_audio, text, duration, pdir)
+        if cap.get("ok"):
+            captions_words = json.loads((pdir / "captions_words.json").read_text(encoding="utf-8"))
+            if job:
+                job.emit("captions",
+                         f"الترجمة جاهزة ({cap.get('mode')}) — {cap.get('words_count')} كلمة + subtitles.srt", 61)
+        else:
+            mastering_warnings.append(cap.get("message_ar") or "فشل توليد الترجمة — استمرار بدون كاريوكي")
+            if job:
+                job.emit("captions", mastering_warnings[-1], 61)
+
     project["narration_script"] = text
     project["voice"] = voice
     project["files"]["voiceover"] = "voiceover.mp3"
-    project["files"]["voiceover_public"] = f"studio/{project_id}/voiceover.mp3"
+    # الصوت المُعايَر هو أساس الرندر والمعاينة عند توفره (السقوط: الخام)
+    project["files"]["voiceover_public"] = (
+        f"studio/{project_id}/voice_mastered.mp3" if mastered
+        else f"studio/{project_id}/voiceover.mp3")
+    if mastered:
+        project["files"]["voice_mastered"] = "voice_mastered.mp3"
+        project["files"]["voice_mastered_public"] = f"studio/{project_id}/voice_mastered.mp3"
+        project["audio_mastering"] = "mastered" if not music_src else "mastered+ducked"
+    if cap.get("ok"):
+        project["files"]["captions_words"] = "captions_words.json"
+        project["files"]["subtitles_srt"] = "subtitles.srt"
+        project["srt_url"] = f"/api/outputs/{project['rel_dir']}/subtitles.srt"
+        project["captions_mode"] = cap.get("mode")
+    project["mastering_warnings_ar"] = mastering_warnings
     project["subtitles"] = subtitles
     project["voiceover_duration_sec"] = duration
     project["voice_engine"] = engine
@@ -534,17 +591,35 @@ def run_voice_stage(project_id: str, text: str, voice: str,
     _save_project(pdir, project)
 
     return {
-        "audio_url": f"/api/outputs/{project['rel_dir']}/voiceover.mp3",
+        "audio_url": (f"/api/outputs/{project['rel_dir']}/voice_mastered.mp3" if mastered
+                      else f"/api/outputs/{project['rel_dir']}/voiceover.mp3"),
+        "mastered": mastered,
+        "srt_url": project.get("srt_url"),
+        "captions_mode": cap.get("mode"),
+        "captions_words": captions_words[:400],
         "subtitles": subtitles,
         "duration_sec": duration,
         "engine": engine,
+        "warnings_ar": mastering_warnings,
         "vram": get_gpu_vram_mb(),
     }
 
 
+TRANSITIONS = {"none", "fade", "slide", "wipe"}
+
+
 def run_render_stage(project_id: str, aspect: Optional[str], composition: Optional[str],
-                     job: Optional[Job] = None) -> Dict[str, Any]:
-    """المرحلة 3 — Remotion render عبر render-reel.mjs (h264 yuv420p)."""
+                     job: Optional[Job] = None,
+                     options: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    """المرحلة 3 — Remotion render عبر render-reel.mjs (h264 yuv420p).
+
+    خيارات اللمسة التجارية (Wave 3 — كلها 0 VRAM أو CPU):
+      transition         : none | fade | slide | wipe — انتقالات المشاهد.
+      karaoke_captions   : كاريوكي كلمة بكلمة من captions_words.json.
+      screen_studio_frame: استبدال screenshot-frame بـ screen-studio (إطار استوديو).
+      auto_broll         : إرفاق B-Roll من الكاش للمشاهد الخالية من الصور (بمفتاح API فقط).
+    المشاهد تُنسخ للرندر فقط — project.json يبقى كما اعتُمد (لا تعديل خفي).
+    """
     project = load_project_payload(project_id)
     pdir = Path(project["dir"])
     scenes = project.get("scenes") or []
@@ -564,11 +639,58 @@ def run_render_stage(project_id: str, aspect: Optional[str], composition: Option
         "font": "cairo",
         "logoUrl": "logo-square.png",
     }
+
+    # ── خيارات اللمسة التجارية (نسخة عمل — لا تعديل على المشروع المعتمد) ──
+    opts = options or {}
+    work_scenes = [dict(s) for s in scenes]
+    if opts.get("screen_studio_frame"):
+        swapped = 0
+        for s in work_scenes:
+            if (s.get("effect") or "") == "screenshot-frame" or s.get("type") == "screenshot":
+                s["effect"] = "screen-studio"
+                swapped += 1
+        if job and swapped:
+            job.emit("rendering", f"إطار Screen-Studio مُطبّق على {swapped} مشهد لقطات", 71)
+    if opts.get("auto_broll"):
+        if has_any_api_key():
+            bres = attach_auto_broll(work_scenes, str(project.get("topic") or ""))
+            if bres.get("added") and job:
+                job.emit("rendering", f"أُرفقت {bres['added']} وسائط B-Roll من الكاش", 71)
+            elif job:
+                job.emit("rendering", bres.get("message_ar") or "لا B-Roll متاح", 71)
+            # مسارات الكاش المطلقة → داخل public/studio ليفهمها staticFile
+            for s in work_scenes:
+                img = str(s.get("image") or "")
+                if img.startswith(str(OUTPUTS_DIR)):
+                    cached = Path(img)
+                    dst_dir = PUBLIC_STUDIO_DIR / project_id
+                    dst_dir.mkdir(parents=True, exist_ok=True)
+                    dst = dst_dir / f"broll_{cached.name}"
+                    if not dst.exists():
+                        shutil.copy2(cached, dst)
+                    s["image"] = f"studio/{project_id}/broll_{cached.name}"
+        elif job:
+            job.emit("rendering",
+                     "B-Roll التلقائي معطّل — لا مفتاح PEXELS_API_KEY/PIXABAY_API_KEY في البيئة (بلا روابط مختلقة)", 71)
+    transition = str(opts.get("transition") or "fade")
+    settings["transition"] = transition if transition in TRANSITIONS else "fade"
+
     props: Dict[str, Any] = {
-        "scenes": scenes,
+        "scenes": work_scenes,
         "settings": settings,
         "subtitles": project.get("subtitles") or [],
     }
+    # كاريوكي الكلمات — من ملف الترجمة الحقيقي للمشروع إن وجد (Rule 27)
+    if opts.get("karaoke_captions", True):
+        cap_file = pdir / "captions_words.json"
+        if cap_file.exists():
+            try:
+                props["captionWords"] = json.loads(cap_file.read_text(encoding="utf-8"))[:400]
+                if job:
+                    job.emit("rendering", "كاريوكي الكلمات مُحمَّل من captions_words.json", 72)
+            except json.JSONDecodeError:
+                if job:
+                    job.emit("rendering", "ملف الترجمة تالف — الرندم بدون كاريوكي (بلا تخمين)", 72)
     # مدة الرندر = مجموع المشاهد، وتُمدَّد لتغطية الصوت لو أطول (voice-last آمن)
     fps = 30
     scene_frames = sum(max(round((s.get("durationSec") or 3) * fps), 1) for s in scenes)
@@ -634,10 +756,15 @@ def run_auto_pipeline(payload: Dict[str, Any], job: Job) -> Dict[str, Any]:
                  "السكريبت جاهز للمراجعة — عدّله ثم اضغط «صوت مصري» ثم «ريندر MP4»", 40)
         return result
 
-    voice_res = run_voice_stage(project_id, script["narration_script"],
-                                payload.get("voice") or "habibi-eg", job=job)
+    voice_res = run_voice_stage(
+        project_id, script["narration_script"], payload.get("voice") or "habibi-eg",
+        job=job,
+        master_audio=bool((payload.get("options") or {}).get("master_audio", True)),
+        music_src=(payload.get("options") or {}).get("music_src"),
+        karaoke_captions=bool((payload.get("options") or {}).get("karaoke_captions", True)))
     result["voice"] = voice_res
-    render_res = run_render_stage(project_id, aspect, None, job=job)
+    render_res = run_render_stage(project_id, aspect, None, job=job,
+                                  options=payload.get("options"))
     result["render"] = render_res
     return result
 
@@ -819,6 +946,11 @@ from backend.routers.projects import router as projects_router  # noqa: E402
 
 app.include_router(projects_router)
 
+# Wave 3 — موجّه اللمسة التجارية (هندسة الصوت الإذاعية + B-Roll + الترجمة)
+from backend.routers.media import router as media_router  # noqa: E402
+
+app.include_router(media_router)
+
 
 class ScriptRequest(BaseModel):
     brand_id: str
@@ -832,12 +964,26 @@ class VoiceRequest(BaseModel):
     project_id: str
     text: str = ""
     voice: str = "habibi-eg"
+    master_audio: bool = True
+    music_src: Optional[str] = None
+    karaoke_captions: bool = True
+
+
+class RenderOptions(BaseModel):
+    """خيارات اللمسة التجارية (Wave 3) — كلها مفاتيح رسومية في الواجهة بلا كتابة."""
+    karaoke_captions: bool = True
+    master_audio: bool = True
+    music_src: Optional[str] = None
+    auto_broll: bool = False
+    transition: str = "fade"          # none | fade | slide | wipe
+    screen_studio_frame: bool = False
 
 
 class RenderRequest(BaseModel):
     project_id: str
     aspect: Optional[str] = None
     composition: Optional[str] = None
+    options: Optional[RenderOptions] = None
 
 
 class AutoRequest(BaseModel):
@@ -848,6 +994,7 @@ class AutoRequest(BaseModel):
     voice: str = "habibi-eg"
     auto_approve: bool = True
     model: Optional[str] = None
+    options: Optional[RenderOptions] = None
 
 
 class EditorRenderRequest(BaseModel):
@@ -918,7 +1065,10 @@ def pipeline_voice(req: VoiceRequest) -> Dict[str, Any]:
         project = load_project_payload(req.project_id)
         text = str(project.get("narration_script") or "")
     try:
-        return run_voice_stage(req.project_id, text, req.voice)
+        return run_voice_stage(req.project_id, text, req.voice,
+                               master_audio=req.master_audio,
+                               music_src=req.music_src,
+                               karaoke_captions=req.karaoke_captions)
     except RuntimeError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
     except ValueError as exc:
@@ -929,7 +1079,8 @@ def pipeline_voice(req: VoiceRequest) -> Dict[str, Any]:
 def pipeline_render(req: RenderRequest) -> Dict[str, Any]:
     load_project_payload(req.project_id)  # تحقق مبكر 404
     job = start_job("render", lambda jb: run_render_stage(
-        req.project_id, req.aspect, req.composition, job=jb))
+        req.project_id, req.aspect, req.composition, job=jb,
+        options=req.options.model_dump() if req.options else None))
     return {"job_id": job.id, "status": "running",
             "events_url": f"/api/jobs/{job.id}/events", "job_url": f"/api/jobs/{job.id}"}
 
@@ -976,6 +1127,7 @@ def outputs_tree() -> Dict[str, Any]:
                     "name": f.name, "size_bytes": f.stat().st_size,
                     "url": f"/api/outputs/{pdir.parent.parent.name}/{pdir.parent.name}/{pdir.name}/{f.name}",
                 })
+        srt = pdir / "subtitles.srt"
         items.append({
             "project_id": payload.get("project_id"), "brand_id": payload.get("brand_id"),
             "aspect": payload.get("aspect"), "title": payload.get("title"),
@@ -983,6 +1135,9 @@ def outputs_tree() -> Dict[str, Any]:
             "rel_dir": f"{pdir.parent.parent.name}/{pdir.parent.name}/{pdir.name}",
             "has_video": bool((pdir / "render.mp4").exists()),
             "has_audio": bool((pdir / "voiceover.mp3").exists()),
+            "has_mastered": bool((pdir / "voice_mastered.mp3").exists()),
+            "has_srt": srt.exists(),
+            "srt_url": f"/api/outputs/{pdir.parent.parent.name}/{pdir.parent.name}/{pdir.name}/subtitles.srt" if srt.exists() else None,
             "files": files,
         })
     return {"projects": sorted(items, key=lambda x: str(x.get("created_at")), reverse=True)}
@@ -990,7 +1145,15 @@ def outputs_tree() -> Dict[str, Any]:
 
 @app.get("/api/projects/{project_id}")
 def project_detail(project_id: str) -> Dict[str, Any]:
-    return load_project_payload(project_id)
+    project = load_project_payload(project_id)
+    # كلمات الكاريوكي الحقيقية للمشروع — للمعاينة الحية في مصنع اليوم (Rule 27)
+    cap_file = Path(project["dir"]) / "captions_words.json"
+    if cap_file.exists():
+        try:
+            project["caption_words"] = json.loads(cap_file.read_text(encoding="utf-8"))[:400]
+        except json.JSONDecodeError:
+            project["caption_words"] = []
+    return project
 
 
 @app.post("/api/pipeline/editor-render")

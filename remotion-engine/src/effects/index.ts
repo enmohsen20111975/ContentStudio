@@ -32,6 +32,7 @@ import { SubscribeReminderEffect } from './SubscribeReminderEffect';
 import { QuoteCardEffect } from './QuoteCardEffect';
 import { WhiteboardRevealEffect } from './WhiteboardRevealEffect';
 import { ScreenshotFrameEffect } from './ScreenshotFrameEffect';
+import { ScreenStudioFrame } from './ScreenStudioFrame';
 
 export type EffectCategory = 'chart' | 'image' | 'text' | 'motion' | 'transition' | 'brand' | 'whiteboard';
 
@@ -70,6 +71,7 @@ export const EFFECTS_REGISTRY: EffectMeta[] = [
   { id: 'quote-card', labelAr: 'بطاقة اقتباس', descriptionAr: 'اقتباس متلاشٍ مع المصدر', category: 'brand', component: QuoteCardEffect },
   { id: 'whiteboard-reveal', labelAr: 'السبورة التعليمية', descriptionAr: 'رسم SVG بالترتيب ثم امتلاء باللون (أسلوب الدروس)', category: 'whiteboard', component: WhiteboardRevealEffect },
   { id: 'screenshot-frame', labelAr: 'اللقطة الحية', descriptionAr: 'لقطة حقيقية من صفحة المنصة داخل إطار جهاز — شوف المنصة بنفسك', category: 'image', component: ScreenshotFrameEffect },
+  { id: 'screen-studio', labelAr: 'إطار Screen-Studio', descriptionAr: 'لقطة/فيديو مشروعك داخل نافذة استوديو سينمائية مع زوم تتبع النقر (Wave 3)', category: 'image', component: ScreenStudioFrame },
 ];
 
 /** فهرس سريع بالمعرف — أي اسم غير معروف يرجع undefined (لا تخمين). */
