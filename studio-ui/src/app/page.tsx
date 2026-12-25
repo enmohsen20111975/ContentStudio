@@ -1,21 +1,25 @@
 'use client';
 /**
- * page.tsx — غلاف الاستوديو: شريط علوي + تبويبان (المحرر اليدوي / مصنع اليوم)
+ * page.tsx — غلاف الاستوديو: شريط علوي + ثلاثة تبويبات (مشاريعي والمصادر / مصنع اليوم / المحرر اليدوي)
  * + فوتر ثابت أسفل الشاشة (mt-auto) يُدفع طبيعياً عند طول المحتوى.
  */
 import React, { useCallback, useMemo, useState } from 'react';
-import { Clapperboard, Factory } from 'lucide-react';
+import { Clapperboard, Factory, FolderKanban } from 'lucide-react';
+import { toast } from 'sonner';
 import { StudioBar } from '@/components/studio/StudioBar';
 import { StudioEditor } from '@/components/studio/StudioEditor';
 import { DailyFactoryHub } from '@/components/studio/DailyFactoryHub';
+import { ProjectSourcesHub } from '@/components/studio/ProjectSourcesHub';
 import { useStudioPipeline } from '@/lib/use-studio-pipeline';
 import { createScene, createTextElement, normalizeAdProjectDoc, type AdProjectDoc } from '@/lib/ad-project';
+import type { FactoryPrefill } from '@/lib/use-sources';
 import { cn } from '@/lib/utils';
 
-type TabId = 'factory' | 'editor';
+type TabId = 'factory' | 'sources' | 'editor';
 
 const TABS: { id: TabId; label: string; icon: React.ReactNode }[] = [
   { id: 'factory', label: 'مصنع اليوم', icon: <Factory className="w-4 h-4" /> },
+  { id: 'sources', label: 'مشاريعي والمصادر', icon: <FolderKanban className="w-4 h-4" /> },
   { id: 'editor', label: 'المحرر اليدوي', icon: <Clapperboard className="w-4 h-4" /> },
 ];
 
@@ -56,12 +60,28 @@ export default function StudioPage() {
     setTab('editor');
   }, []);
 
+  /** تحويل فكرة من «مشاريعي والمصادر» إلى مشروع جاهز في مصنع اليوم. */
+  const convertToFactory = useCallback((prefill: FactoryPrefill) => {
+    pipeline.setBrandId(prefill.brandId);
+    pipeline.setAspect(prefill.aspect);
+    pipeline.setTopic(prefill.topic);
+    pipeline.setBrief(prefill.brief);
+    pipeline.setAttachedAssets(prefill.assets);
+    setTab('factory');
+    toast.success(
+      `جاهز في مصنع اليوم: ${prefill.topic}\n` +
+      (prefill.assets.length ? `أُرفقت ${prefill.assets.length} أصول من مكتبة المشروع` : 'بدون أصول مرفقة'));
+  }, [pipeline]);
+
   const main = useMemo(() => {
     if (tab === 'editor') {
       return <StudioEditor doc={editorDoc} onDocChange={onEditorDocChange} />;
     }
+    if (tab === 'sources') {
+      return <ProjectSourcesHub pipeline={pipeline} onConvertToFactory={convertToFactory} />;
+    }
     return <DailyFactoryHub pipeline={pipeline} onOpenInEditor={openInEditor} />;
-  }, [editorDoc, onEditorDocChange, openInEditor, pipeline, tab]);
+  }, [convertToFactory, editorDoc, onEditorDocChange, openInEditor, pipeline, tab]);
 
   return (
     <div className="min-h-screen flex flex-col ad-studio-bg">

@@ -1,0 +1,32 @@
+[
+  {
+    "id": "invist_egx_platform",
+    "name_ar": "منصة إنفست للبورصة المصرية",
+    "brand_id": "invist_egx",
+    "description_ar": "منصة تقارير وإنذارات السوق المصرية — نموذج إعدادات؛ بدّل workspace_path و live_url بمساراتك المحلية.",
+    "workspace_path": "/home/YOUR_USER/projects/invist_platform",
+    "live_url": "https://invist.example.com",
+    "capture_routes": ["/", "/dashboard", "/reports"],
+    "default_aspect": "9:16"
+  },
+  {
+    "id": "engineering_tools",
+    "name_ar": "مشاريع الهندسة والأدوات الحسابية",
+    "brand_id": "engineering",
+    "description_ar": "مجلد مشروع هندسي محلي (PDF ومخططات وصور) — قراءة فقط؛ نموذج للمجتمع.",
+    "workspace_path": "/home/YOUR_USER/projects/engineering_workspace",
+    "live_url": "",
+    "capture_routes": [],
+    "default_aspect": "16:9"
+  },
+  {
+    "id": "education_app",
+    "name_ar": "تطبيق التعليم المحلي",
+    "brand_id": "education",
+    "description_ar": "تطبيق دروس يعمل محلياً — تصوير شاشة من روابط localhost فقط (منع SSRF).",
+    "workspace_path": "/home/YOUR_USER/projects/education_app",
+    "live_url": "http://localhost:3000",
+    "capture_routes": ["/", "/lessons", "/quizzes"],
+    "default_aspect": "9:16"
+  }
+]

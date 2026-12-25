@@ -126,6 +126,9 @@ export interface StudioPipeline {
   runAuto: () => Promise<void>;
   refreshOutputs: () => void;
   outputsVersion: number;
+  /** أصول مرفقة من تبويب «مشاريعي والمصادر» — تظهر في مصنع اليوم (Rule 27: من مصادر حقيقية) */
+  attachedAssets: { name: string; src: string; source?: string }[];
+  setAttachedAssets: (assets: { name: string; src: string; source?: string }[]) => void;
 }
 
 function useVramPoll(): { vram: VramInfo | null; baton: BatonSnapshot | null; minFree: number } {
@@ -163,8 +166,9 @@ function useHealth(): HealthInfo | null {
   return health;
 }
 
-/** يفتح SSE لمهمة ويجمع الأحداث حتى done/error/close — يعيد JobState نهائياً. */
-function trackJob(
+/** يفتح SSE لمهمة ويجمع الأحداث حتى done/error/close — يعيد JobState نهائياً.
+ *  مُصدَّر ليُعاد استخدامه حصراً (مثل use-sources.ts) — لا نسخة ثانية (Rule 28). */
+export function trackJob(
   jobId: string,
   kind: string,
   onEvent: (ev: JobEvent) => void,
@@ -218,6 +222,7 @@ export function useStudioPipeline(): StudioPipeline {
   const [renderJob, setRenderJob] = useState<JobState | null>(null);
   const [autoJob, setAutoJob] = useState<JobState | null>(null);
   const [outputsVersion, setOutputsVersion] = useState(0);
+  const [attachedAssets, setAttachedAssets] = useState<{ name: string; src: string; source?: string }[]>([]);
 
   const { vram, baton, minFree } = useVramPoll();
   const health = useHealth();
@@ -449,6 +454,8 @@ export function useStudioPipeline(): StudioPipeline {
     runAuto,
     refreshOutputs,
     outputsVersion,
+    attachedAssets,
+    setAttachedAssets,
   }), [
     aspect, autoJob, baton, brandId, brands, brief, busy, composeProject,
     generateScript, generateVoice, health, minFree, outputsVersion, project, refreshOutputs,

@@ -11,7 +11,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Player } from '@remotion/player';
 import {
   Factory, Loader2, CheckCircle2, XCircle, Volume2, Clapperboard, PencilRuler,
-  Download, FolderOpen, TerminalSquare, FileText, Sparkles,
+  Download, FolderOpen, TerminalSquare, FileText, Sparkles, Images, X,
 } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -203,6 +203,39 @@ export function DailyFactoryHub({ pipeline, onOpenInEditor }: {
           </p>
         </CardContent>
       </Card>
+
+      {/* الأصول المرفقة من «مشاريعي والمصادر» — مصادر حقيقية مستوردة (Rule 27) */}
+      {pipeline.attachedAssets.length > 0 && (
+        <Card className="border-amber-700/40">
+          <CardContent className="pt-4 space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <Label className="text-xs flex items-center gap-1.5 text-amber-300">
+                <Images className="w-4 h-4 text-amber-500" />
+                أصول مرفقة من «مشاريعي والمصادر» ({pipeline.attachedAssets.length})
+              </Label>
+              <Button
+                variant="ghost" size="sm"
+                className="h-7 gap-1 text-[10px] text-zinc-400 hover:text-rose-300"
+                onClick={() => pipeline.setAttachedAssets([])}
+              >
+                <X className="w-3 h-3" /> إزالة الكل
+              </Button>
+            </div>
+            <div className="flex flex-wrap gap-2 max-h-40 overflow-y-auto">
+              {pipeline.attachedAssets.map((a) => (
+                <div key={a.src} className="rounded-lg border border-zinc-800 bg-black/40 overflow-hidden w-28">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={a.src} alt={a.name} className="h-16 w-full object-cover" loading="lazy" />
+                  <p className="text-[9px] text-zinc-500 px-1.5 py-1 truncate" dir="ltr" title={a.name}>{a.name}</p>
+                </div>
+              ))}
+            </div>
+            <p className="text-[10px] text-zinc-500">
+              هذه الصور في مكتبة الأصول أيضاً — اسحبها داخل مشاهد «المحرر اليدوي» أو استخدمها في مشاهد screenshot.
+            </p>
+          </CardContent>
+        </Card>
+      )}
 
       {/* الخطوة 1 — المعاينة الحية + السكربت */}
       {project && previewProps && (
