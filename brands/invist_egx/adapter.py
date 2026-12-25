@@ -17,12 +17,18 @@ def _get_json(path: str, timeout: int = 15) -> Dict[str, Any]:
         return json.loads(r.read().decode("utf-8", errors="replace"))
 
 
-def fetch_fact_pack(format_id: str = "daily_recap", market: str = "EGX", ticker: str = "") -> Dict[str, Any]:
+def fetch_fact_pack(
+    format_id: str = "daily_recap",
+    market: str = "EGX",
+    ticker: str = "",
+    topic: str = "",
+) -> Dict[str, Any]:
     """Fetch verified, zero-fake-data Fact Pack over HTTPS from invist.m2y.net."""
     pack: Dict[str, Any] = {
         "brand_id": BRAND_CFG["id"],
         "format": format_id,
         "market": market.upper(),
+        "topic": topic,
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "available": False,
         "data": {},

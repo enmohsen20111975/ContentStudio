@@ -135,8 +135,7 @@ def fetch_fact_pack(brand: Dict[str, Any], aspect: str, topic: str) -> Dict[str,
     try:
         return adapter.fetch_fact_pack(format_id=fmt, topic=topic)
     except TypeError:
-        # محولات المصادر المحلية (engineering/education) بتوقيع مختلف
-        return adapter.fetch_fact_pack(topic=topic, format_id=fmt)
+        return adapter.fetch_fact_pack(format_id=fmt)
 
 
 def guard_pack(fact_pack: Dict[str, Any]) -> Dict[str, Any]:
