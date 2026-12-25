@@ -82,6 +82,26 @@ def list_sources() -> Dict[str, Any]:
             "local_file": "config/project_sources.local.json (gitignored)"}
 
 
+# ── الاكتشاف الرسومي للمجلدات والسيرفرات المحلية (بلا كتابة يدوية) ──────────
+
+@router.get("/discover/fs")
+def discover_fs(path: Optional[str] = None) -> Dict[str, Any]:
+    from core.harvester.discovery import browse_directory  # noqa: PLC0415
+    return browse_directory(path)
+
+
+@router.get("/discover/inspect")
+def discover_inspect(path: str) -> Dict[str, Any]:
+    from core.harvester.discovery import inspect_folder  # noqa: PLC0415
+    return inspect_folder(path)
+
+
+@router.get("/discover/ports")
+def discover_ports() -> Dict[str, Any]:
+    from core.harvester.discovery import discover_live_servers  # noqa: PLC0415
+    return discover_live_servers()
+
+
 @router.post("")
 def create_source(payload: SourceIn) -> Dict[str, Any]:
     try:

@@ -12,7 +12,7 @@
     "typecheck": "cd remotion-engine && ./node_modules/.bin/tsc --noEmit && cd ../studio-ui && ./node_modules/.bin/tsc --noEmit",
     "build": "cd studio-ui && ./node_modules/.bin/next build",
     "studio:remotion": "cd remotion-engine && ./node_modules/.bin/remotion studio",
-    "check:python": "python3 -m py_compile backend/server.py backend/jobs.py backend/routers/__init__.py backend/routers/projects.py core/vram_baton.py core/brand_registry.py core/harvester/__init__.py core/harvester/sources.py core/harvester/pdf_reader.py core/harvester/scanner.py core/harvester/rag_index.py core/harvester/story_miner.py core/capture/__init__.py core/capture/live_capture.py remotion-engine/record_platform_walkthrough.py remotion-engine/capture_screens.py",
+    "check:python": "python3 -m py_compile backend/server.py backend/jobs.py backend/routers/__init__.py backend/routers/projects.py core/vram_baton.py core/brand_registry.py core/harvester/__init__.py core/harvester/sources.py core/harvester/discovery.py core/harvester/pdf_reader.py core/harvester/scanner.py core/harvester/rag_index.py core/harvester/story_miner.py core/capture/__init__.py core/capture/live_capture.py remotion-engine/record_platform_walkthrough.py remotion-engine/capture_screens.py",
     "check:all": "bun run check:python && bun run typecheck",
     "test:wave2": "python3 scripts/test_wave2_smoke.py"
   }
