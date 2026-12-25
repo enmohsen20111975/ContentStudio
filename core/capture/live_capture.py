@@ -20,6 +20,7 @@
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -100,6 +101,24 @@ def _require_playwright():
             "التثبيت: pip install playwright && playwright install chromium") from exc
 
 
+def _find_local_chrome_executable() -> Optional[str]:
+    """اكتشاف متصفح Chromium المحلي (الموجود في node_modules/.remotion أو النظام) لتفادي إعادة التحميل."""
+    env_exe = os.environ.get("CONTENTSTUDIO_CHROME_PATH")
+    if env_exe and Path(env_exe).is_file():
+        return env_exe
+    remotion_chrome_base = ROOT / "node_modules" / ".remotion" / "chrome-headless-shell"
+    if remotion_chrome_base.is_dir():
+        for ver_dir in sorted(remotion_chrome_base.iterdir(), reverse=True):
+            candidate = ver_dir / "linux64" / "chrome-headless-shell-linux64" / "chrome-headless-shell"
+            if candidate.is_file():
+                return str(candidate)
+    for bin_name in ("google-chrome", "chromium", "chromium-browser"):
+        found = shutil.which(bin_name)
+        if found:
+            return found
+    return None
+
+
 class LiveCaptureDriver:
     """سائق Playwright بعقد سائق `record_platform_walkthrough` حرفياً
     (goto/screenshot/element_center/click/scroll/wait/close/viewport) — لكن بمقاسات
@@ -117,7 +136,11 @@ class LiveCaptureDriver:
         self.viewport = {"width": vp["width"], "height": vp["height"]}
         self._record_video_dir = record_video_dir
         self._pw = sync_playwright().start()
-        self._browser = self._pw.chromium.launch(headless=headless)
+        launch_kwargs: Dict[str, Any] = {"headless": headless}
+        local_chrome = _find_local_chrome_executable()
+        if local_chrome:
+            launch_kwargs["executable_path"] = local_chrome
+        self._browser = self._pw.chromium.launch(**launch_kwargs)
         if record_video_dir is not None:
             record_video_dir.mkdir(parents=True, exist_ok=True)
             self._context = self._browser.new_context(
