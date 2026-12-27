@@ -2,7 +2,7 @@
   "name": "contentstudio",
   "version": "1.1.0",
   "private": true,
-  "description": "ContentStudio \u2014 Unified Multi-Brand Local AI Video, Ads & Scientific Content Studio",
+  "description": "ContentStudio — Unified Multi-Brand Local AI Video, Ads & Scientific Content Studio",
   "workspaces": [
     "studio-ui",
     "remotion-engine"
@@ -16,5 +16,8 @@
     "check:all": "bun run check:python && bun run typecheck",
     "test:wave2": "python3 scripts/test_wave2_smoke.py",
     "test:wave3": "python3 scripts/test_wave3_smoke.py"
+  },
+  "dependencies": {
+    "hyperframes": "^0.10.79"
   }
 }

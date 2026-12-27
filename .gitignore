@@ -6,6 +6,16 @@ __pycache__/
 .DS_Store
 outputs/*
 !outputs/.gitkeep
+media/raw-video/*
+!media/raw-video/.gitkeep
+media/style-reference/*
+!media/style-reference/.gitkeep
+media/voices/*
+!media/voices/.gitkeep
+media/music/*
+!media/music/.gitkeep
+media/export/*
+!media/export/.gitkeep
 remotion-engine/node_modules
 remotion-engine/public/renders/
 studio-ui/.next/
