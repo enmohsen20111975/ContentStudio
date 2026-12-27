@@ -12,6 +12,7 @@ import os
 import shutil
 import subprocess
 import time
+import urllib.error
 import urllib.request
 from pathlib import Path
 from typing import Any, Dict, List, Optional
@@ -106,6 +107,7 @@ class VRAMBaton:
                 "messages": messages,
                 "temperature": temperature,
                 "max_tokens": max_tokens,
+                "reasoning_effort": "low",
                 "stream": False,
             }).encode("utf-8")
             req = urllib.request.Request(
@@ -114,8 +116,12 @@ class VRAMBaton:
                 headers={"Content-Type": "application/json"},
             )
             t0 = time.time()
-            with urllib.request.urlopen(req, timeout=180) as r:
-                res = json.loads(r.read().decode("utf-8"))
+            try:
+                with urllib.request.urlopen(req, timeout=180) as r:
+                    res = json.loads(r.read().decode("utf-8"))
+            except urllib.error.HTTPError as err:
+                body = err.read().decode("utf-8", errors="replace")[:500]
+                raise RuntimeError(f"LMStudio HTTP {err.code}: {body}") from err
             dt = round(time.time() - t0, 1)
             msg = res["choices"][0]["message"]
             return {

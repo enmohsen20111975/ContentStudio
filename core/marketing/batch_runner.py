@@ -128,7 +128,7 @@ def _produce_item(item: Dict[str, Any], campaign: Dict[str, Any], options: Dict[
     brand_id = BRAND_TO_ID.get(brand)
     aspect = str(item.get("aspect") or "9:16")
     engine = str(options.get("render_engine") or "remotion")
-    voice_engine = str(options.get("voice_engine") or "edge_tts")
+    voice_engine = str(options.get("voice_engine") or "habibi_clone")
 
     # 1) التقاط حي إن توفر live_url مسجّل للبراند — تخطٍّ صادق غيره
     _log(job, "capture", "التقاط حي: فحص المصادر المسجلة للبراند…", base_pct + 2)
@@ -172,13 +172,30 @@ def _produce_item(item: Dict[str, Any], campaign: Dict[str, Any], options: Dict[
         ref_audio = str(studio_library.resolve_library_item("voices", voice_file))
     voice_label = "استنساخ Habibi المخصص" if voice_engine == "habibi_clone" else "Edge-TTS سريع 0-VRAM"
     _log(job, "tts", f"المرحلة 2 — الصوت ({voice_label})…", base_pct + 35)
-    srv.run_voice_stage(
-        project_id, script["narration_script"], "habibi-eg", job=job,
-        master_audio=bool(options.get("master_audio", True)),
-        music_src=options.get("music_file"),
-        karaoke_captions=True,
-        ref_audio=ref_audio,
-        voice_engine=voice_engine)
+    try:
+        srv.run_voice_stage(
+            project_id, script["narration_script"], "habibi-eg", job=job,
+            master_audio=bool(options.get("master_audio", True)),
+            music_src=options.get("music_file"),
+            karaoke_captions=True,
+            ref_audio=ref_audio,
+            voice_engine=voice_engine)
+    except Exception as exc:
+        if voice_engine == "edge_tts":
+            _log(job, "tts", f"تعذر الاتصال بـ Edge-TTS ({type(exc).__name__}) — التحويل التلقائي إلى Habibi-TTS المحلي (CUDA)…", base_pct + 42)
+            fallback_ref = ""
+            if voice_file:
+                from core.media import studio_library  # noqa: PLC0415
+                fallback_ref = str(studio_library.resolve_library_item("voices", voice_file))
+            srv.run_voice_stage(
+                project_id, script["narration_script"], "habibi-eg", job=job,
+                master_audio=bool(options.get("master_audio", True)),
+                music_src=options.get("music_file"),
+                karaoke_captions=True,
+                ref_audio=fallback_ref,
+                voice_engine="habibi_clone")
+        else:
+            raise
 
     # 5) الريندر بالمحرك المختار
     project = srv.load_project_payload(project_id)

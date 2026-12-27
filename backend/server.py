@@ -151,19 +151,32 @@ def guard_pack(fact_pack: Dict[str, Any]) -> Dict[str, Any]:
 
 
 def _truncate_for_prompt(pack: Dict[str, Any], depth: int = 0) -> Dict[str, Any]:
-    """يقلص الحزمة للبرومبت: شموع/قوائم طويلة تُختصر (الأحدث/الأولى فقط)."""
-    if depth > 4 or not isinstance(pack, dict):
+    """يقلص الحزمة للبرومبت بحجم صارم (≤ 3500 حرف) لمنع exceed_context_size_error على 8192 token."""
+    if depth > 3 or not isinstance(pack, dict):
         return pack
     out: Dict[str, Any] = {}
     for k, v in pack.items():
-        if k in {"candles", "candlesticks"} and isinstance(v, list):
-            out[k] = v[-20:]
-        elif isinstance(v, list) and len(v) > 10:
-            out[k] = v[:10]
+        if k in {"candles", "candlesticks", "history", "series", "ohlc"} and isinstance(v, list):
+            out[k] = v[-5:]
+        elif isinstance(v, list):
+            trimmed = [_truncate_for_prompt(x, depth + 1) if isinstance(x, dict) else x for x in v[:6]]
+            out[k] = trimmed
         elif isinstance(v, dict):
             out[k] = _truncate_for_prompt(v, depth + 1)
+        elif isinstance(v, str) and len(v) > 400:
+            out[k] = v[:400] + "…"
         else:
             out[k] = v
+    if depth == 0:
+        raw_js = json.dumps(out, ensure_ascii=False)
+        if len(raw_js) > 3500:
+            out = {
+                "brand_id": out.get("brand_id"),
+                "format": out.get("format"),
+                "topic": out.get("topic"),
+                "available": out.get("available"),
+                "summary_excerpt": raw_js[:3000],
+            }
     return out
 
 
@@ -399,7 +412,7 @@ def run_script_stage(brand_id: str, aspect: str, topic: str, brief: str,
     messages = [{"role": "system", "content": system_prompt},
                 {"role": "user", "content": user_prompt}]
     used_model = model or CFG["lmstudio"]["default_script_model"]
-    chat = _baton.chat_and_release(messages, model=used_model, temperature=0.65, max_tokens=1800)
+    chat = _baton.chat_and_release(messages, model=used_model, temperature=0.65, max_tokens=2600)
     content = chat.get("content") or ""
     parsed = _extract_json(content)
     if not parsed:

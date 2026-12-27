@@ -41,13 +41,33 @@ def fetch_fact_pack(
         else:
             pulse = _get_json(f"/api/market-pulse?market={market.upper()}")
             radar = _get_json(f"/api/v2/liquidity-radar?market={market.upper()}&limit=10")
+            raw_stocks = (radar.get("stocks") or radar.get("all_scanned") or [])[:5]
+            compact_stocks = [
+                {
+                    k: st.get(k)
+                    for k in ("ticker", "symbol", "name_ar", "nameAr", "price", "current_price",
+                              "change_pct", "changePct", "classification", "classification_ar",
+                              "liquidity_score", "volume_ratio", "master_score", "signal")
+                    if st.get(k) is not None
+                }
+                for st in raw_stocks
+                if isinstance(st, dict)
+            ]
+            pulse_data = pulse.get("data", pulse)
+            if isinstance(pulse_data, dict):
+                pulse_compact = {
+                    k: v for k, v in pulse_data.items()
+                    if not isinstance(v, (list, dict)) or k in ("indices", "summary", "egx30")
+                }
+            else:
+                pulse_compact = pulse_data
             pack["data"] = {
-                "market_pulse": pulse.get("data", pulse),
+                "market_pulse": pulse_compact,
                 "radar_summary": {
                     "decision_date": radar.get("decision_date"),
                     "scanned_count": radar.get("scanned_count"),
                     "main_list_count": radar.get("main_list_count"),
-                    "top_stocks": (radar.get("stocks") or radar.get("all_scanned") or [])[:5],
+                    "top_stocks": compact_stocks,
                 },
             }
             pack["available"] = True

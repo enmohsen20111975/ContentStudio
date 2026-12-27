@@ -78,7 +78,7 @@ export function useMarketing() {
   const [busy, setBusy] = useState<string>('');
   const [styleDna, setStyleDna] = useState<StyleDna | null>(null);
   const [options, setOptions] = useState<MarketingOptions>({
-    render_engine: 'remotion', voice_engine: 'edge_tts',
+    render_engine: 'remotion', voice_engine: 'habibi_clone',
     style_ref: '', voice_file: 'default_egy.mp3', music_file: '',
   });
 
