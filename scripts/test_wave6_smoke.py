@@ -195,51 +195,61 @@ check("voice_personas.local.json is git-ignored", ignored)
 r = client.put("/api/marketing/personas/voices",
                json={"persona": "coach_interview", "voice_file": ""})
 check("PUT empty unsets binding honestly", r.status_code == 200 and "coach_interview" not in r.json()["mapping"])
-r = client.post("/api/marketing/voices/audition",
-                json={"persona": "ibn_el_balad", "voice_file": voice_name})
-detail = str((r.json() or {}).get("detail") or "")
-check("audition fails LOUDLY without .venv-gpu (no fake success)",
-      r.status_code == 502 and ("بيئة الصوت" in detail or "venv" in detail.lower()),
-      f"{r.status_code} {detail[:80]}")
+from core.marketing import audio_director as _ad_mod
+venv_py = _ad_mod._venv_python()
+check("_venv_python preserves venv symlink (never resolves to /usr/bin)",
+      ".venv-gpu" in str(venv_py) and not str(venv_py).startswith("/usr/bin"),
+      str(venv_py))
+_orig_venv_fn = _ad_mod._venv_python
+_ad_mod._venv_python = lambda: ROOT / ".venv-nonexistent-smoke" / "bin" / "python"
+try:
+    r = client.post("/api/marketing/voices/audition",
+                    json={"persona": "ibn_el_balad", "voice_file": voice_name})
+    detail = str((r.json() or {}).get("detail") or "")
+    check("audition fails LOUDLY without .venv-gpu (no fake success)",
+          r.status_code == 502 and ("بيئة الصوت" in detail or "venv" in detail.lower()),
+          f"{r.status_code} {detail[:80]}")
 
-# مسار التوجل الصغير كاملاً
-r = client.post("/api/marketing/director/start",
-                json={"brand": "glm", "column": "liquidity_radar", "llm_mode": "deterministic",
-                      "render_engine": "hyperframes", "voice_engine": "habibi_clone",
-                      "pause_after_script": True, "topic_hint": "سيولة سهم متداول"})
-check("director/start accepts the full graphical request", r.status_code == 200 and r.json().get("job_id"),
-      r.text[:120])
-jid = r.json()["job_id"]
-for _ in range(60):
-    st = client.get(f"/api/jobs/{jid}").json()
-    if st.get("status") in ("done", "error"):
-        break
-    time.sleep(0.25)
-run_id = str((st.get("result") or {}).get("run_id") or "")
-check("pause_after_script landed on awaiting_approval + VRAM freed",
-      st.get("status") == "done" and run_id
-      and load_run_state(run_id)["status"] == "awaiting_approval"
-      and client.get("/api/vram").json()["baton"]["stage"] == "idle",
-      f"status={st.get('status')} run={run_id}")
-run = client.get(f"/api/marketing/director/{run_id}").json()
-check("run report exposes hooks + slot + critic for the owner",
-      len(run.get("hooks_5") or []) == 5 and (run.get("egypt_slot") or {}).get("label_ar")
-      and "critic_score" in run)
-ar = client.post(f"/api/marketing/director/{run_id}/approve", json={"selected_hook_index": 2})
-check("approve accepts selected hook and starts continuation job",
-      ar.status_code == 200 and ar.json().get("job_id"), ar.text[:120])
-ajob = ar.json()["job_id"]
-for _ in range(120):
-    ast = client.get(f"/api/jobs/{ajob}").json()
-    if ast.get("status") in ("done", "error"):
-        break
-    time.sleep(0.5)
-err = str(ast.get("error") or "")
-check("continuation fails honestly without TTS venv (or completes with it)",
-      ast.get("status") == "error" and "بيئة الصوت" in err,
-      f"status={ast.get('status')} err={err[:100]}")
-check("GET /runs lists the new run", any(x["run_id"] == run_id for x in
-      client.get("/api/marketing/director/runs").json()["runs"]))
+    # مسار التوجل الصغير كاملاً
+    r = client.post("/api/marketing/director/start",
+                    json={"brand": "glm", "column": "liquidity_radar", "llm_mode": "deterministic",
+                          "render_engine": "hyperframes", "voice_engine": "habibi_clone",
+                          "pause_after_script": True, "topic_hint": "سيولة سهم متداول"})
+    check("director/start accepts the full graphical request", r.status_code == 200 and r.json().get("job_id"),
+          r.text[:120])
+    jid = r.json()["job_id"]
+    for _ in range(60):
+        st = client.get(f"/api/jobs/{jid}").json()
+        if st.get("status") in ("done", "error"):
+            break
+        time.sleep(0.25)
+    run_id = str((st.get("result") or {}).get("run_id") or "")
+    check("pause_after_script landed on awaiting_approval + VRAM freed",
+          st.get("status") == "done" and run_id
+          and load_run_state(run_id)["status"] == "awaiting_approval"
+          and client.get("/api/vram").json()["baton"]["stage"] == "idle",
+          f"status={st.get('status')} run={run_id}")
+    run = client.get(f"/api/marketing/director/{run_id}").json()
+    check("run report exposes hooks + slot + critic for the owner",
+          len(run.get("hooks_5") or []) == 5 and (run.get("egypt_slot") or {}).get("label_ar")
+          and "critic_score" in run)
+    ar = client.post(f"/api/marketing/director/{run_id}/approve", json={"selected_hook_index": 2})
+    check("approve accepts selected hook and starts continuation job",
+          ar.status_code == 200 and ar.json().get("job_id"), ar.text[:120])
+    ajob = ar.json()["job_id"]
+    for _ in range(120):
+        ast = client.get(f"/api/jobs/{ajob}").json()
+        if ast.get("status") in ("done", "error"):
+            break
+        time.sleep(0.5)
+    err = str(ast.get("error") or "")
+    check("continuation fails honestly without TTS venv (or completes with it)",
+          ast.get("status") == "error" and "بيئة الصوت" in err,
+          f"status={ast.get('status')} err={err[:100]}")
+    check("GET /runs lists the new run", any(x["run_id"] == run_id for x in
+          client.get("/api/marketing/director/runs").json()["runs"]))
+finally:
+    _ad_mod._venv_python = _orig_venv_fn
 
 # ═════════════════════ 7) أمان المستودع ═════════════════════
 print("\n[7] لا مسارات صلبة ولا ألوان محرّمة")

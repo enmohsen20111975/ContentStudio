@@ -587,7 +587,7 @@ def run_voice_stage(project_id: str, text: str, voice: str,
             job.emit("tts", f"توليد الصوت المصري ({voice}) — يستغرق نحو 20 ثانية…", 55)
         BATON.set("tts")
 
-        venv_python = (ROOT / CFG["tts"]["venv_python"]).resolve()
+        venv_python = ROOT / CFG["tts"]["venv_python"]
         if not venv_python.exists():
             raise RuntimeError(
                 f"بيئة الصوت غير موجودة: {venv_python} — ثبّت .venv-gpu أولاً "
@@ -984,7 +984,7 @@ def run_editor_render_stage(doc: Dict[str, Any], mode: str, frame: int, voice: s
         if job:
             job.emit("tts", f"توليد الصوت المصري ({voice}) — يستغرق نحو 20 ثانية…", 35)
         BATON.set("tts")
-        venv_python = (ROOT / CFG["tts"]["venv_python"]).resolve()
+        venv_python = ROOT / CFG["tts"]["venv_python"]
         if not venv_python.exists():
             raise RuntimeError(f"بيئة الصوت غير موجودة: {venv_python} — ثبّت .venv-gpu أولاً")
         out_mp3 = pdir / "voiceover.mp3"

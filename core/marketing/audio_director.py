@@ -33,7 +33,8 @@ BREATH_SEC = 0.20  # وقفة نَفَس طبيعية بين المشاهد
 
 def _venv_python() -> Path:
     from core.vram_baton import load_config  # noqa: PLC0415
-    return (ROOT / load_config()["tts"]["venv_python"]).resolve()
+    # ممنوع .resolve() هنا — يفك symlink .venv-gpu/bin/python إلى /usr/bin/python3 ويكسر البيئة!
+    return ROOT / load_config()["tts"]["venv_python"]
 
 
 def _run_tts_scene(text: str, out_wav: Path, voice: str, ref_audio: str,
