@@ -65,11 +65,11 @@ def _scene_html(scene: Dict[str, Any], index: int, accent: str, delay_sec: float
     )
     sub_html = f'<p class="scene-sub">{subtext}</p>' if subtext else ""
     return f'''
-  <section class="scene scene-{index} accent-{accent}" data-start="{delay_sec:.2f}">
+  <section id="scene-{index}" class="scene scene-{index} accent-{accent}" data-start="{delay_sec:.2f}">
     {img_html}
-    <div class="scene-card">
+    <div id="scene-card-{index}" class="scene-card">
       <span class="scene-kind">{kind}</span>
-      <h2 class="scene-text" style="{big}">{text}</h2>
+      <h2 id="scene-text-{index}" class="scene-text" style="{big}">{text}</h2>
       {sub_html}
     </div>
   </section>'''
@@ -100,8 +100,16 @@ def build_hyperframes_html(spec: Dict[str, Any]) -> str:
         [{"start": sum(float(s.get("duration_sec") or dna["avg_cut_sec"]) for s in scenes[:i]),
           "dur": float(s.get("duration_sec") or dna["avg_cut_sec"])}
          for i, s in enumerate(scenes)], ensure_ascii=False)
-    captions_json = json.dumps(captions, ensure_ascii=False)
+    norm_captions = []
+    for w in captions:
+        st = float(w.get("start") if w.get("start") is not None else float(w.get("startMs") or 0) / 1000.0)
+        en = float(w.get("end") if w.get("end") is not None else float(w.get("endMs") or 0) / 1000.0)
+        txt = str(w.get("text") or w.get("word") or "").strip()
+        if txt:
+            norm_captions.append({"text": txt, "start": round(st, 3), "end": round(max(en, st + 0.1), 3)})
+    captions_json = json.dumps(norm_captions, ensure_ascii=False)
     audio_html = f'<audio id="vo" src="{audio_rel}" preload="auto"></audio>' if audio_rel else ""
+    w_px, h_px = dna["width"], dna["height"]
     return f'''<!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
@@ -115,14 +123,12 @@ def build_hyperframes_html(spec: Dict[str, Any]) -> str:
     --cut: {dna['avg_cut_sec']}s; --dur: {float(total_sec):.2f}s;
   }}
   * {{ margin: 0; padding: 0; box-sizing: border-box; }}
-  html, body {{ width: 100%; height: 100%; background: var(--bg); overflow: hidden; }}
+  html, body {{ width: {w_px}px; height: {h_px}px; background: var(--bg); overflow: hidden; }}
   body {{ font-family: CairoLocal, Cairo, 'Noto Naskh Arabic', sans-serif; color: var(--ink); }}
-  .stage {{ position: relative; width: 100%; height: 100%; }}
+  .stage {{ position: relative; width: {w_px}px; height: {h_px}px; background: radial-gradient(circle at 50% 25%, #11241d 0%, var(--bg) 72%); }}
   .scene {{ position: absolute; inset: 0; display: flex; flex-direction: column;
     align-items: center; justify-content: center; padding: 8% 10%;
     opacity: 0; transform: translateY(26px) scale(0.985); }}
-  .scene.active {{ animation: sceneIn var(--cut) cubic-bezier(.2,.8,.2,1) forwards; }}
-  @keyframes sceneIn {{ to {{ opacity: 1; transform: translateY(0) scale(1); }} }}
   .accent-emerald .scene-kind {{ background: var(--emerald); }}
   .accent-teal .scene-kind {{ background: var(--teal); }}
   .accent-amber .scene-kind {{ background: var(--amber); }}
@@ -135,10 +141,10 @@ def build_hyperframes_html(spec: Dict[str, Any]) -> str:
   .scene-sub {{ margin-top: 18px; font-size: 30px; color: var(--soft); line-height: 1.6; }}
   .scene-img img {{ max-width: 88%; max-height: 42%; border-radius: 18px; margin-bottom: 20px;
     border: 1px solid #1e2c26; }}
-  .karaoke {{ position: absolute; bottom: 7%; right: 0; left: 0; text-align: center;
-    font-size: 44px; font-weight: 900; direction: rtl; }}
-  .karaoke .w {{ color: var(--soft); transition: color .12s, text-shadow .12s; }}
-  .karaoke .w.hit {{ color: var(--amber); text-shadow: 0 0 22px rgba(245,158,11,.4); }}
+  .karaoke {{ position: absolute; bottom: 7%; right: 4%; left: 4%; text-align: center;
+    font-size: 46px; font-weight: 900; direction: rtl; }}
+  .karaoke .w {{ color: var(--soft); }}
+  .karaoke .w.hit {{ color: var(--amber); text-shadow: 0 0 22px rgba(245,158,11,.45); }}
   .brand {{ position: absolute; top: 5%; inset-inline-start: 7%; font-size: 26px;
     font-weight: 900; color: var(--teal); }}
   .cta {{ position: absolute; bottom: 16%; inset-inline: 0; text-align: center;
@@ -146,10 +152,10 @@ def build_hyperframes_html(spec: Dict[str, Any]) -> str:
 </style>
 </head>
 <body>
-<div class="stage" data-duration-sec="{float(total_sec):.2f}">
-  <span class="brand">{brand}</span>
+<div id="main" class="stage" data-composition-id="main" data-width="{w_px}" data-height="{h_px}" data-duration="{float(total_sec):.2f}" data-fps="30">
+  <span id="brand-badge" class="brand">{brand}</span>
   {"".join(sections)}
-  {f'<div class="cta">{cta}</div>' if cta else ''}
+  {f'<div id="cta-bar" class="cta">{cta}</div>' if cta else ''}
   <div class="karaoke" id="karaoke"></div>
   {audio_html}
 </div>
@@ -157,29 +163,52 @@ def build_hyperframes_html(spec: Dict[str, Any]) -> str:
   var SCENES = {scenes_json};
   var WORDS = {captions_json};
   var TOTAL = {float(total_sec):.2f};
-  var stage = document.querySelector('.stage');
   var scenes = document.querySelectorAll('.scene');
-  function t0() {{ return (performance.now() - startAt) / 1000; }}
-  var startAt = performance.now();
-  function frame() {{
-    var t = t0();
+  function easeOutCubic(x) {{ return 1 - Math.pow(1 - Math.max(0, Math.min(1, x)), 3); }}
+  function renderAt(t) {{
+    var now = Math.max(0, Math.min(TOTAL, Number(t) || 0));
     SCENES.forEach(function (sc, i) {{
-      if (!scenes[i]) return;
-      var on = t >= sc.start && t < sc.start + sc.dur;
-      scenes[i].classList.toggle('active', on);
+      var el = scenes[i];
+      if (!el) return;
+      var on = now >= sc.start && (now < sc.start + sc.dur || (i === SCENES.length - 1 && now <= TOTAL));
+      if (!on) {{
+        el.style.opacity = '0';
+        el.style.transform = 'translateY(26px) scale(0.985)';
+        return;
+      }}
+      var p = easeOutCubic((now - sc.start) / Math.min(0.45, Math.max(0.15, sc.dur * 0.25)));
+      el.style.opacity = String(p);
+      el.style.transform = 'translateY(' + ((1 - p) * 26).toFixed(2) + 'px) scale(' + (0.985 + p * 0.015).toFixed(4) + ')';
     }});
     var kar = document.getElementById('karaoke');
-    var spoken = WORDS.filter(function (w) {{ return t >= w.start; }});
-    if (kar && spoken.length) {{
-      kar.innerHTML = WORDS.slice(0, Math.max(spoken.length, 1)).map(function (w, i) {{
-        return '<span class="w' + (t >= w.start && t < w.end ? ' hit' : '') + '">' + w.text + ' </span>';
-      }}).join('');
+    if (kar && WORDS.length) {{
+      var activeIdx = WORDS.findIndex(function (w) {{ return now >= w.start && now < w.end; }});
+      if (activeIdx < 0) {{
+        for (var j = WORDS.length - 1; j >= 0; j--) {{
+          if (now >= WORDS[j].start) {{ activeIdx = j; break; }}
+        }}
+      }}
+      if (activeIdx >= 0) {{
+        var winStart = Math.floor(activeIdx / 4) * 4;
+        var chunk = WORDS.slice(winStart, winStart + 4);
+        kar.innerHTML = chunk.map(function (w) {{
+          var hit = now >= w.start && now < w.end;
+          return '<span class="w' + (hit ? ' hit' : '') + '">' + w.text + ' </span>';
+        }}).join('');
+      }} else {{
+        kar.innerHTML = '';
+      }}
     }}
-    if (t < TOTAL + 0.5) requestAnimationFrame(frame);
   }}
-  requestAnimationFrame(frame);
-  var vo = document.getElementById('vo');
-  if (vo) vo.play().catch(function () {{ /* silent autoplay-safe */ }});
+  var __curTime = 0;
+  window.__timelines = window.__timelines || {{}};
+  window.__timelines.main = {{
+    pause: function () {{ return this; }},
+    duration: function () {{ return TOTAL; }},
+    time: function (v) {{ if (arguments.length) {{ __curTime = Number(v) || 0; renderAt(__curTime); return this; }} return __curTime; }},
+    seek: function (t) {{ __curTime = Number(t) || 0; renderAt(__curTime); return this; }},
+  }};
+  renderAt(0);
 </script>
 </body>
 </html>'''
@@ -258,9 +287,8 @@ def render_hyperframes(spec: Dict[str, Any], pdir: Path, job_log=None) -> Dict[s
     if job_log:
         job_log(f"تركيبة HyperFrames جاهزة ({spec.get('aspect')}) — بدء الرندر بمتصفح محلي…", 72)
     out_mp4 = pdir / "render-hyperframes.mp4"
-    cmd = [str(HYPERFRAMES_BIN), "render", index.name,
-           "--output", str(out_mp4), "--width", str(resolve_style_dna(spec.get("style_dna"), str(spec.get("aspect") or "9:16"))["width"]),
-           "--height", str(resolve_style_dna(spec.get("style_dna"), str(spec.get("aspect") or "9:16"))["height"])]
+    cmd = [str(HYPERFRAMES_BIN), "render", str(comp_dir),
+           "--output", str(out_mp4), "--fps", "30", "--quality", "standard"]
     proc = subprocess.run(cmd, cwd=str(comp_dir), capture_output=True, text=True, timeout=3600,
                           env={**__import__("os").environ, **local_chromium_env()})
     ok = proc.returncode == 0 and out_mp4.exists() and out_mp4.stat().st_size > 50_000
