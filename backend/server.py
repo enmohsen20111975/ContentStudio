@@ -1083,6 +1083,12 @@ from backend.routers.marketing import router as marketing_router  # noqa: E402
 
 app.include_router(marketing_router)
 
+# Wave 6 — موجّه «الفيديو المتقن» (وكالة مصرية) + ربط الشخصيات بالأصوات
+from backend.routers.director import director_router, personas_router  # noqa: E402
+
+app.include_router(director_router)
+app.include_router(personas_router)
+
 
 class ScriptRequest(BaseModel):
     brand_id: str

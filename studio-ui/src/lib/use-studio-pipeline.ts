@@ -50,7 +50,8 @@ export interface HealthInfo {
 }
 
 export interface JobEvent {
-  type: 'stage' | 'log' | 'done' | 'error' | 'close';
+  type: 'stage' | 'log' | 'stdout' | 'token' | 'gpu' | 'cancelled'
+    | 'awaiting_approval' | 'done' | 'error' | 'close';
   stage?: string;
   message_ar?: string;
   pct?: number | null;

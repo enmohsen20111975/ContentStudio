@@ -25,3 +25,4 @@ studio-ui/tsconfig.tsbuildinfo
 .env
 .env.local
 config/project_sources.local.json
+config/voice_personas.local.json

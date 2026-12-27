@@ -15,6 +15,7 @@ import {
 import { toast } from 'sonner';
 import type { CampaignItem, MarketingController } from '@/lib/use-marketing';
 import type { LiveConsoleController } from '@/lib/use-live-console';
+import { MasterpieceDirectorPanel } from '@/components/studio/MasterpieceDirectorPanel';
 import { CampaignStyleBar } from '@/components/studio/CampaignStyleBar';
 import { PublishKitCard } from '@/components/studio/PublishKitCard';
 import { cn } from '@/lib/utils';
@@ -84,6 +85,9 @@ export function MarketingDirectorHub({ c, consoleCtl }: {
 
   return (
     <div className="space-y-4">
+      {/* Wave 6 — غرفة الفيديو المتقن (وضع الوكالة المصرية) أعلى التبويب */}
+      <MasterpieceDirectorPanel c={c} consoleCtl={consoleCtl} />
+
       {/* بطاقتا المشروعين + مولّد الحملة */}
       <section className="grid gap-3 lg:grid-cols-3">
         <ProjectCard

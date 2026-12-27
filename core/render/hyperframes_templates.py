@@ -96,7 +96,21 @@ def build_stage_css(dna: Dict[str, Any], has_beats: bool) -> str:
     font-weight: 900; color: var(--teal); z-index: 20; }}
   .cta {{ position: absolute; bottom: 16%; inset-inline: 0; text-align: center;
     font-size: 36px; font-weight: 900; color: var(--emerald); opacity: 0;
-    text-shadow: 0 0 30px rgba(16,185,129,.35); }}'''
+    text-shadow: 0 0 30px rgba(16,185,129,.35); }}
+  /* Wave 6 — عدّاد الاختبار (quiz_countdown) + تباين الوجع (pain_contrast) */
+  .count-badge {{ display: inline-flex; align-items: center; justify-content: center;
+    min-width: 132px; height: 132px; border-radius: 50%; border: 5px solid var(--amber);
+    background: rgba(245,158,11,.12); font-size: 62px; font-weight: 900; color: var(--amber);
+    text-shadow: 0 0 26px rgba(245,158,11,.45); margin-bottom: 24px;
+    box-shadow: 0 0 40px rgba(245,158,11,.18); }}
+  .pain-pair {{ display: flex; gap: 22px; justify-content: center; margin-bottom: 20px;
+    flex-wrap: wrap; }}
+  .pain-wrong {{ border: 2px solid var(--rose); color: var(--rose); border-radius: 14px;
+    padding: 10px 24px; font-weight: 900; text-decoration: line-through; opacity: .92;
+    background: rgba(244,63,94,.08); }}
+  .pain-right {{ border: 2px solid var(--emerald); color: var(--emerald); border-radius: 14px;
+    padding: 10px 24px; font-weight: 900; background: rgba(16,185,129,.10);
+    text-shadow: 0 0 20px rgba(16,185,129,.4); }}'''
 
 
 # ── HTML: مشاهد kinetic + إطار screen-studio ────────────────────────────────
@@ -121,10 +135,21 @@ def build_scene_html(scene: Dict[str, Any], index: int, accent: str, delay_sec: 
         )
     else:
         img_html = ""
+    # Wave 6 — أنواع بصرية جديدة بألوان الهوية حصراً (أوفلاين 100%):
+    extras = ""
+    if kind == "quiz_countdown" and str(scene.get("count_value") or ""):
+        extras = f'<div class="count-badge" id="count-badge-{index}">{scene["count_value"]}</div>'
+    elif kind == "pain_contrast" and (scene.get("wrong_ar") or scene.get("right_ar")):
+        wrong = str(scene.get("wrong_ar") or "الطريقة الغلط")
+        right = str(scene.get("right_ar") or "الطريقة الصح")
+        extras = (f'<div class="pain-pair" id="pain-pair-{index}">'
+                  f'<span class="pain-wrong">{wrong}</span>'
+                  f'<span class="pain-right">{right}</span></div>')
     sub_html = f'<p class="scene-sub">{subtext}</p>' if subtext else ""
     return f'''
   <section id="scene-{index}" class="scene scene-{index} accent-{accent}" data-start="{delay_sec:.2f}">
     {img_html}
+    {extras}
     <div id="scene-card-{index}" class="scene-card">
       <span class="scene-kind">{kind}</span>
       <h2 id="scene-text-{index}" class="scene-text" style="{big}">{_kinetic_words(text)}</h2>
