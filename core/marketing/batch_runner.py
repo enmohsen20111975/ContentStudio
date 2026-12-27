@@ -114,9 +114,43 @@ def _fallback_script(item: Dict[str, Any]) -> Dict[str, Any]:
         "warnings": ["سكريبت حتمي من الحقائق المكتشفة (LLM غير متاح الآن) — بلا أي أرقام خارج المصدر"],
         "model": "deterministic-facts",
         "fact_pack_available": False,
-        "elapsed_sec": None,
-        "vram_after": None,
+        # الوضع الحتمي بلا أي عمل GPU — صفر VRAM مستخدمة فعلاً (بلا تحميل LLM)
+        "elapsed_sec": 0,
+        "vram_after": {"used_mb": 0, "free_mb": None, "total_mb": None,
+                       "note_ar": "وضع حتمي: صفر VRAM مستخدمة — لم يُحمَّل أي نموذج"},
     }
+
+
+def script_for_mode(item: Dict[str, Any], llm_mode: str, job: Any = None,
+                    brand_id: str = "") -> Dict[str, Any]:
+    """Wave 5 — مبدّل سرعة العقل (حتمي فوري / سريع / جودة) بمسار صريح لكل وضع:
+    deterministic → سكريبت الحقائق فوراً بلا أي LLM (0 ثانية · 0 VRAM)؛
+    fast/quality  → run_script_stage ببث التوكنات الحي عبر chat_stream_and_release؛
+    فشل LMStudio  → سقوط صادق موثّق إلى الحتمي (بلا تحويل خفي)."""
+    mode = str(llm_mode or "").lower()
+    if mode not in ("fast", "quality", "deterministic"):
+        mode = "fast"
+    if mode == "deterministic":
+        _log(job, "llm", "وضع حتمي فوري: سكريبت من الحقائق المكتشفة — 0 ثانية · 0 VRAM", 0)
+        return _fallback_script(item)
+    from backend import server as srv  # noqa: PLC0415
+
+    try:
+        return srv.run_script_stage(brand_id, "9:16",
+                                    str(item.get("title_ar") or ""), "", job=job, llm_mode=mode)
+    except (RuntimeError, ValueError) as exc:
+        script = _fallback_script(item)
+        script["warnings"].append(f"LLM ({mode}) فشل فعلاً ({type(exc).__name__}) — سكريبت حتمي من الحقائق")
+        _log(job, "llm", f"LMStudio غير متاح للوضع «{mode}» — سكريبت حتمي من الحقائق (بلا اختلاق)", 0)
+        return script
+
+
+def _cancel_requested(campaign_id: str, job: Any = None) -> bool:
+    """إيقاف مطلوب؟ عبر علم الحملة أو زر الإيقاف الفوري للكونسول الحي."""
+    if is_cancelled(campaign_id):
+        return True
+    ce = getattr(job, "cancel_event", None)
+    return bool(ce is not None and ce.is_set())
 
 
 def _produce_item(item: Dict[str, Any], campaign: Dict[str, Any], options: Dict[str, Any],
@@ -146,16 +180,12 @@ def _produce_item(item: Dict[str, Any], campaign: Dict[str, Any], options: Dict[
     else:
         _log(job, "capture", "لا live_url مسجّل لهذا البراند — التخطيط بأمانة (بلا لقطات وهمية)", base_pct + 4)
 
-    # 2) السكريبت عبر VRAMBaton — وسقوط حتمي صادق عند غياب LMStudio
+    # 2) السكريبت عبر مبدّل السرعة (Wave 5) — الحتمي فوري والباقي ببث حي وسقوط صادق
     topic = str(item.get("title_ar") or "محتوى تسويقي")
     brief = " ".join(str(v) for v in (item.get("params") or {}).values())[:300]
-    _log(job, "llm", f"المرحلة 1 — العقل: سكريبت «{topic[:50]}…»", base_pct + 10)
-    try:
-        script = srv.run_script_stage(brand_id, aspect, topic, brief, job=job)
-    except (RuntimeError, ValueError) as exc:
-        script = _fallback_script(item)
-        script["warnings"].append(f"LLM فشل فعلياً ({type(exc).__name__}) — سكريبت حتمي من الحقائق")
-        _log(job, "llm", "LMStudio غير متاح — سكريبت حتمي من الحقائق المكتشفة (بلا اختلاق)", base_pct + 14)
+    item["brand_id"] = brand_id
+    _log(job, "llm", f"المرحلة 1 — العقل ({options.get('llm_mode') or 'fast'}): «{topic[:50]}…»", base_pct + 10)
+    script = script_for_mode(item, str(options.get("llm_mode") or "fast"), job=job, brand_id=brand_id)
 
     project_id, pdir = srv._new_project_dir(brand_id)
     project = srv._compose_project(project_id, pdir, brand_id, aspect, topic, brief, script)
@@ -208,6 +238,21 @@ def _produce_item(item: Dict[str, Any], campaign: Dict[str, Any], options: Dict[
         style_dna = studio_library.load_style_dna(str(options.get("style_ref") or "")) if options.get("style_ref") else None
         if options.get("style_ref") and not style_dna:
             _log(job, "rendering", "الريل المرجعي لم يُحلَّل بعد — الافتراضات المحايدة للـ Style DNA", base_pct + 56)
+        # Wave 5 — مزامنة الضربات: ضربات الموسيقى الحقيقية من hyperframes beats (0 VRAM)
+        beats_sec: List[float] = []
+        if options.get("music_file"):
+            from core.render import hyperframes_beats  # noqa: PLC0415
+
+            try:
+                music_path = studio_library.resolve_library_item("music", str(options.get("music_file")))
+                bres = hyperframes_beats.run_hyperframes_beats(music_path)
+                beats_sec = list(bres.get("beats_sec") or [])
+                _log(job, "rendering",
+                     f"ضربات الموسيقى: {len(beats_sec)} ضربة (bpm {bres.get('bpm')}) — "
+                     f"المصدر: {bres.get('source')}" + (f" · {bres.get('note_ar')}" if bres.get("note_ar") else ""),
+                     base_pct + 57)
+            except (ValueError, OSError) as exc:
+                _log(job, "rendering", f"تعذر استخراج الضربات ({type(exc).__name__}) — القوالب بلا مزامنة ضربات (بلا تخمين)", base_pct + 57)
         spec = {
             "aspect": aspect,
             "title_ar": str(project.get("title") or topic),
@@ -223,10 +268,12 @@ def _produce_item(item: Dict[str, Any], campaign: Dict[str, Any], options: Dict[
             "captions_words": _read_captions(pdir),
             "audio_rel": "voice_mastered.mp3" if (pdir / "voice_mastered.mp3").exists() else "voiceover.mp3",
             "style_dna": style_dna or {},
+            "beats_sec": beats_sec,
             "duration_sec": float(project.get("voiceover_duration_sec") or 0) or None,
         }
         hres = hyperframes_runner.render_hyperframes(spec, pdir,
-                                                     job_log=lambda m, pct=base_pct + 58: _log(job, "rendering", m, pct))
+                                                     job_log=lambda m, pct=base_pct + 58: _log(job, "rendering", m, pct),
+                                                     job=job)
         project["files"]["mp4"] = hres["mp4"]
         project["render_engine"] = "hyperframes-html-gsap"
     else:
@@ -275,6 +322,8 @@ def run_selected_items(campaign_id: str, item_ids: List[str], options: Dict[str,
                        job: Any) -> Dict[str, Any]:
     """الطابور التسلسلي الصارم — عنصر واحد في كل لحظة، إيقاف آمن بين العناصر."""
     campaign = campaign_planner.load_campaign(campaign_id)
+    with _FLAGS_LOCK:
+        CANCEL_FLAGS.pop(str(campaign_id), None)  # علم قديم لا يوقف تشغيلاً جديداً
     selected = [it for it in campaign["items"] if it["id"] in set(item_ids)]
     if not selected:
         raise ValueError("لا عناصر مختارة صالحة في هذا الطلب")
@@ -285,7 +334,7 @@ def run_selected_items(campaign_id: str, item_ids: List[str], options: Dict[str,
     span = max(80 // len(selected), 1)
     results: List[Dict[str, Any]] = []
     for idx, item in enumerate(selected):
-        if is_cancelled(campaign_id):
+        if _cancel_requested(campaign_id, job):
             campaign_planner.update_item(campaign_id, item["id"], {"status": item.get("status") or "draft"})
             _log(job, "cancelled", "إيقاف آمن: اكتمل العنصر الجاري ولم يبدأ ما بعده", None)
             break

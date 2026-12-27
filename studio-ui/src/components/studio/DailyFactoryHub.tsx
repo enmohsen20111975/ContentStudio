@@ -26,7 +26,7 @@ import { buildRichStoryboardFromScriptPackage } from '@/lib/content-factory-stor
 import { SceneReel, type SceneReelProps } from '../../../../remotion-engine/src/compositions/SceneReel';
 import type { UnifiedScene as EngineScene, SceneType as EngineSceneType } from '../../../../remotion-engine/src/schemas/scene.schema';
 import { DailyFactorySocialKitCard } from './DailyFactorySocialKitCard';
-import { PolishTogglePills, PresetSelectorRow, SrtDownloadButton } from './CommercialPresets';
+import { PolishTogglePills, PresetSelectorRow, SrtDownloadButton, LlmModeSwitcher } from './CommercialPresets';
 
 const ASPECT_DIMS: Record<string, { w: number; h: number }> = {
   '9:16': { w: 1080, h: 1920 },
@@ -202,6 +202,15 @@ export function DailyFactoryHub({ pipeline, onOpenInEditor }: {
               opts={pipeline.options}
               disabled={pipeline.busy}
               onPatch={pipeline.patchOptions}
+            />
+          </div>
+          {/* Wave 5 — مبدّل سرعة العقل (100% رسومي) */}
+          <div className="border-t border-zinc-800/70 pt-3">
+            <p className="mb-1.5 text-[11px] font-black text-amber-300">سرعة العقل (مبدّل Wave 5)</p>
+            <LlmModeSwitcher
+              value={pipeline.options.llmMode}
+              disabled={pipeline.busy}
+              onChange={(m) => pipeline.patchOptions({ llmMode: m })}
             />
           </div>
           <p className="text-[10px] text-zinc-500 leading-relaxed">

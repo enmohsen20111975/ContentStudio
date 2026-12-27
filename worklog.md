@@ -1,9 +1,34 @@
 # worklog.md — سجل العمل المستمر في ContentStudio
 
-> آخر تحديث: 2026-12-25 — **Wave 4: مدير التسويق الحي لشركة M2Y (M2Y Living Marketing Director)** — مكتمل ومُتحقَّق منه فعلياً (`check:all` 0 أخطاء + `build` ناجح + `49/49` اختبار دخاني) وجاهز للدفع على `main`.
+> آخر تحديث: 2026-12-27 — **Wave 5: الكونسول الحي + مبدّل سرعة النماذج + قوالب HyperFrames التجارية** — مكتمل ومُتحقَّق منه فعلياً (`check:all` 0 أخطاء + `build` 4/4 + `41/41` اختبار دخاني Wave 5 + رجعي `49/49` Wave 4) وجاهز للدفع على `main`.
 
 ---
 
+## Wave 5 — الكونسول الحي + مبدّل السرعة + قوالب الوكالات (هذا التسليم)
+
+### المخرج 5.1 — الكونسول الحي + Streaming حقيقي + إيقاف فوري يفرّغ الـ VRAM
+- **`core/vram_baton.py`:** `get_gpu_telemetry()` (used/free/total + `gpu_util_pct` عبر nvidia-smi — والنسخة الوحيدة للقياس مع توافق كامل لـ `get_gpu_vram_mb`) + **`chat_stream_and_release()`**: بث التوكنات الحي عبر LMStudio SSE (`stream: True`) مع `on_token(chunk, {tokens, tok_per_sec, elapsed_sec, model})`، فحص `cancel_event` مع كل سطر وإغلاق فوري و`unload_all_llms()` في `finally`، ودعم `reasoning_effort/gpu_ratio ("max" أو رقم)/context_length` حسب وضع السرعة. غياب CLI الـ `lms` أصبح سقوطاً صادقاً برسالة عربية (RuntimeError) بدل انهيار خام.
+- **`backend/jobs.py`:** `Job.cancel_event` + خاصية `cancelled` + سجل عمليات فرعية `register_process/unregister_process` + **`force_cancel(unload_fn)`**: إنهاء كل العمليات (terminate ثم kill بعد ثانيتين) + تفريغ LMStudio + عصا الـ VRAM إلى idle + بث حدث `cancelled`. أنواع الأحداث الموثّقة: `stage | token | stdout | gpu | done | error | cancelled`.
+- **`backend/server.py`:** `POST /api/jobs/{id}/force-stop` (ينفّذ force_cancel + يُرجع telemetry وBaton) و`POST /api/vram/force-unload` (طوارئ الشريط العلوي) و`/api/vram` أصبح يضم telemetry. كل العمليات الطويلة صارت **Popen مراقَب** يبث أسطره لحظياً (`kind="stdout"`) مع فحص الإلغاء: توليد الصوت Habibi-TTS، رندر Remotion، ورندر HyperFrames (في runner). `/api/pipeline/script` و`/api/pipeline/auto` يدعمان `llm_mode`.
+- **الواجهة:** `use-live-console.ts` (حالة موحّدة: توكنات/tok-per-sec/GPU%/VRAM/مرحلة/سجل + استطلاع /api/vram كل 3 ثوانٍ) + **`LiveConsoleDrawer.tsx`**: درج أسفل الشاشة يفتح تلقائياً مع أي مهمة (من مدير التسويق ومصنع اليوم عبر `page.tsx`)، يعرض البث الحي وسجل stdout، وزر `rose` بارز «إيقاف فوري وتفريغ الـ VRAM» يعمل فعلاً (مع زر نسخ السجل ومسح/تصغير).
+
+### المخرج 5.2 — مبدّل سرعة النماذج (fast / quality / deterministic)
+- **`config/studio.config.json`:** قسم `llm_modes` بالقيم المختبرة على كارت المالك: `fast` (qwen2.5-7b · gpu max · 8192 · ~46.9 tok/s)، `quality` (gpt-oss-20b · 0.45 · reasoning_effort low · بث حي)، `deterministic` (بلا LLM · 0 VRAM).
+- **الخلفية:** `RunRequest.llm_mode: Literal[...] = "fast"` + `batch_runner.script_for_mode()`: الحتمي يبني سكريبت الحقائق فوراً (`elapsed_sec: 0` + `vram_after.used_mb: 0` بلا تحميل أي نموذج) وfast/quality تمر عبر `chat_stream_and_release` ببث التوكنات لـ job — وسقوط صادق للحتمي عند فشل LMStudio.
+- **الواجهة:** `LlmModeSwitcher` (⚡ سريع ~5 ثوانٍ · 🧠 جودة عالية بث حي · ⚙️ حتمي فوري 0 VRAM) مشترك بين `CampaignStyleBar.tsx` و`DailyFactoryHub.tsx` (تعريف واحد في `commercial-presets.ts` — Rule 28) مع تلميح النموذج/السرعة، ويُرسل مع كل طلبات السكريبت/الطابور.
+
+### المخرج 5.3 — قوالب HyperFrames بمستوى الوكالات + `hyperframes beats`
+- **`core/render/hyperframes_beats.py`:** `run_hyperframes_beats(music)` — ضربات حقيقية + bpm من `hyperframes beats` عبر المتصفح المحلي، كاش `<stem>_beats.json` بجانب الموسيقى، وقائمة فارغة + رسالة صادقة عند أي فشل (لا يكسر الريندر أبداً).
+- **`core/render/hyperframes_templates.py`:** الطبقة البصرية الوحيدة (Rule 28): **Kinetic Typography** (ظهور كلمات متدرج 60ms stagger)، **إطار Screen-Studio** (نافذة macOS بثلاث نقاط + ظل عميق + منظور خفيف + Ken Burns zoom)، **كاريوكي هرموزي** (توهج amber + scale للكلمة النشطة)، **Beat Sync** (نبض الخلفية `on-beat` مع أقرب ضربة حقيقية)، شريط تقدم علوي متوهج، وشبكة خلفية ديناميكية — كلها `window.__timelines.main` حتمي أوفلاين 100% (صفر CDN) متوافق مع `hyperframes render` وdata-width/height.
+- **`hyperframes_runner.py`:** `build_hyperframes_html` يفوّض للقوالب مع توقيع متوافق تماماً + **lint قبل الرندر** + الرندر Popen مراقَب يبث تقدم الفريمات للكونسول وينهى فورياً عند الإيقاف + `beats_sec` تمر تلقائياً من batch_runner عند اختيار موسيقى.
+- **`studio_library.analyze_style_reference`:** قياس `avg_cut_sec` الفعلي من قائمة `cuts` الحقيقية التي يرجعها `hyperframes measure` (مع fallback ffprobe الموثق).
+
+### التحقق (تشغيل فعلي)
+- `bun run check:all` = **0 أخطاء** (py_compile شامل للملفات الجديدة + tsc للمحرك والواجهة) — و`bun run build` = **نجاح كامل 4/4**.
+- `python3 scripts/test_wave5_smoke.py` = **41/41** بأدلة حقيقية: telemetry + force_cancel يقتل `sleep` حقيقياً ويبث token/cancelled؛ توقيع chat_stream والفشل الصادق بلا LMStudio؛ RunRequest يقبل الأوضاع الثلاثة ويرفض «turbo»؛ سكريبت حتمي فوري 0s/0VRAM يجتاز حارس الصدق؛ HTML تجاري فيه `__timelines.main` + Screen-Studio + BEATS + كاريوكي + progress + kinetic وصفر روابط خارجية وصفر ألوان ممنوعة؛ `hyperframes beats` على نغمة sine حقيقية (أو fallback موثق) + قياس الإستايل بفيديو مؤقت؛ TestClient على `/api/vram` (telemetry) و`/api/vram/force-unload` وforce-stop لمهمة حية بدأت بـ `llm_mode=deterministic`؛ وصفر مسارات `/home/` صلبة.
+- رجعي: `test_wave4_smoke.py` = **49/49** (لا شيء انكسر)، وصفر `indigo/violet/purple` في `studio-ui/src/`.
+
+---
 ## Wave 4 — مدير التسويق الحي لشركة M2Y (هذا التسليم)
 
 التحويل الكامل لـ ContentStudio إلى مدير التسويق الحقيقي للمشروعين (`GLMinvestment / invest.m2y.net` و`M2Y-Education-Platform`) — من الفكرة إلى الحملة الأسبوعية إلى الطابور التسلسلي إلى باقة النشر، **صفر تبعيات جديدة** (hyperframes 0.10.79 كان مثبتاً + Python stdlib/fastapi فقط) ومسارات المشاريع من سجل المصادر حصراً (لا مسارات شخصية — Rule 61).

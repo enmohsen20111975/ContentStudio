@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import type { CampaignItem, MarketingController } from '@/lib/use-marketing';
+import type { LiveConsoleController } from '@/lib/use-live-console';
 import { CampaignStyleBar } from '@/components/studio/CampaignStyleBar';
 import { PublishKitCard } from '@/components/studio/PublishKitCard';
 import { cn } from '@/lib/utils';
@@ -62,7 +63,10 @@ function ProjectCard({ title, icon, online, stats, missing, accent }: {
   );
 }
 
-export function MarketingDirectorHub({ c }: { c: MarketingController }) {
+export function MarketingDirectorHub({ c, consoleCtl }: {
+  c: MarketingController;
+  consoleCtl?: LiveConsoleController; // Wave 5 — الكونسول الحي (يفتح مع الطابور تلقائياً)
+}) {
   const [filter, setFilter] = useState<Filter>('all');
   const [openItemId, setOpenItemId] = useState<string>('');
   const [target, setTarget] = useState<number>(10);
@@ -212,7 +216,7 @@ export function MarketingDirectorHub({ c }: { c: MarketingController }) {
       <section className="rounded-xl border border-zinc-800 bg-zinc-900/50 p-3">
         <div className="flex flex-wrap items-center gap-2">
           <button type="button" disabled={c.selected.size === 0 || Boolean(c.runningJob && c.runningJob.status === 'running')}
-            onClick={c.runSelected}
+            onClick={() => c.runSelected(consoleCtl)}
             className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600/85 px-4 py-2 text-xs font-black text-white transition hover:bg-emerald-500 disabled:opacity-40">
             <ListChecks className="h-4 w-4" />
             أنتج المحدد بالتسلسل (طابور VRAM آمن) — {c.selected.size}

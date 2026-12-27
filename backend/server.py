@@ -31,7 +31,7 @@ import sys
 import uuid
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Literal, Optional
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))            # core.* (vram_baton, brand_registry)
@@ -43,10 +43,10 @@ from fastapi.responses import StreamingResponse  # noqa: E402
 from fastapi.staticfiles import StaticFiles  # noqa: E402
 from pydantic import BaseModel, Field  # noqa: E402
 
-from core.vram_baton import VRAMBaton, get_gpu_vram_mb, load_config  # noqa: E402
+from core.vram_baton import VRAMBaton, get_gpu_telemetry, get_gpu_vram_mb, load_config  # noqa: E402
 from core.brand_registry import list_brands, load_brand_adapter  # noqa: E402
 from content_factory.script_writer import validate_script_against_facts  # noqa: E402
-from backend.jobs import BATON, JOBS, Job, job_events_stream, start_job  # noqa: E402
+from backend.jobs import BATON, JOBS, JOBS_LOCK, Job, job_events_stream, start_job  # noqa: E402
 from backend.media_paths import resolve_media_file  # noqa: E402
 from backend.projects_store import load_project_payload, save_project_payload  # noqa: E402
 from core.audio import captions as captions_mod  # noqa: E402
@@ -348,8 +348,14 @@ def _compose_project(project_id: str, pdir: Path, brand_id: str, aspect: str,
 
 
 def run_script_stage(brand_id: str, aspect: str, topic: str, brief: str,
-                     model: Optional[str] = None, job: Optional[Job] = None) -> Dict[str, Any]:
-    """المرحلة 1 — العقل: سكريبت + مشاهد موحدة عبر VRAMBaton (gpt-oss-20b)."""
+                     model: Optional[str] = None, job: Optional[Job] = None,
+                     llm_mode: str = "") -> Dict[str, Any]:
+    """المرحلة 1 — العقل: سكريبت + مشاهد موحدة عبر VRAMBaton (Wave 5 — أوضاع سرعة).
+
+    llm_mode: "fast" (qwen2.5-7b ~5 ثوانٍ · بث حي) | "quality" (gpt-oss-20b · بث حي
+    وreasoning_effort=low) | "deterministic" (0 ثانية · 0 VRAM · بلا LLM) — والفراغ
+    يفعل السلوك الافتراضي التاريخي (gpt-oss-20b بلا بث). لا تحويل خفي بين الأوضاع.
+    """
     brands = _brand_map()
     brand = brands.get(brand_id)
     if not brand:
@@ -411,8 +417,55 @@ def run_script_stage(brand_id: str, aspect: str, topic: str, brief: str,
 
     messages = [{"role": "system", "content": system_prompt},
                 {"role": "user", "content": user_prompt}]
-    used_model = model or CFG["lmstudio"]["default_script_model"]
-    chat = _baton.chat_and_release(messages, model=used_model, temperature=0.65, max_tokens=2600)
+
+    # ── Wave 5: وضع حتمي فوري (0 VRAM) — سكريبت تحريري من الحقائق بلا أي أرقام ──
+    if str(llm_mode or "").lower() == "deterministic":
+        if job:
+            job.emit("llm", "وضع حتمي فوري: سكريبت من الحقائق بلا LLM وبلا VRAM…", 20)
+        cta = str(brand.get("default_cta") or "")
+        raw_scenes = [
+            {"id": "sc1", "type": "hook", "effect": "typewriter-subtitle",
+             "text": str(topic)[:90], "durationSec": 3},
+            {"id": "sc2", "type": "text", "effect": "text-highlight",
+             "text": (str(brief)[:120] or str(brand.get("name_ar") or "")), "durationSec": 4},
+            {"id": "sc3", "type": "cta", "effect": "end-card", "text": cta, "durationSec": 3},
+        ]
+        scenes, warnings = _normalize_scenes(raw_scenes)
+        narration = " ".join(str(s.get("text") or "") for s in scenes if s.get("text")).strip()
+        return {
+            "title": str(topic)[:100],
+            "narration_script": narration,
+            "scenes": scenes,
+            "warnings": warnings + ["وضع حتمي فوري (0 VRAM — بلا LLM): نص تحريري من الحقائق المكتشفة "
+                                    "بلا أي رقم خارج Fact Pack (Rule 27)"],
+            "model": "deterministic-facts",
+            "elapsed_sec": 0,
+            "fact_pack_available": pack_available,
+            "vram_after": get_gpu_vram_mb(),
+        }
+
+    mode_cfg = (CFG.get("llm_modes") or {}).get(str(llm_mode or "").lower())
+    if mode_cfg:
+        used_model = model or mode_cfg["model"]
+        if job:
+            tel = get_gpu_telemetry()
+            job.emit("llm", f"GPU قبل التحميل: {tel['used_mb']}/{tel['total_mb']} MB "
+                     f"({tel['gpu_util_pct']}% استخدام)", kind="gpu", data=tel)
+            job.emit("llm", f"بث حي عبر {used_model} ({llm_mode}) — التوكنات تظهر لحظياً في الكونسول…", 20)
+        chat = _baton.chat_stream_and_release(
+            messages, model=used_model, temperature=0.65, max_tokens=2600,
+            on_token=(lambda chunk, stats: job.emit(
+                "llm", f"{stats.get('model', '')} · {stats.get('tok_per_sec')} tok/s",
+                kind="token", data={"chunk": chunk, **stats})) if job else None,
+            cancel_event=(job.cancel_event if job else None),
+            reasoning_effort=mode_cfg.get("reasoning_effort"),
+            gpu_ratio=mode_cfg.get("gpu_ratio"),
+            context_length=mode_cfg.get("context_length"))
+        if chat.get("cancelled"):
+            raise RuntimeError("أُلغي توليد السكريبت بإيقاف فوري — نُهي البث وفُرّغت الـ VRAM")
+    else:
+        used_model = model or CFG["lmstudio"]["default_script_model"]
+        chat = _baton.chat_and_release(messages, model=used_model, temperature=0.65, max_tokens=2600)
     content = chat.get("content") or ""
     parsed = _extract_json(content)
     if not parsed:
@@ -543,18 +596,35 @@ def run_voice_stage(project_id: str, text: str, voice: str,
                "--text", text, "--voice", voice, "--out", str(out_mp3)]
         if ref_audio:
             cmd += ["--ref-audio", str(Path(ref_audio).resolve())]
-        try:
-            proc = subprocess.run(cmd, cwd=str(REMOTION_DIR), capture_output=True,
-                                  text=True, timeout=1800)
-        except subprocess.TimeoutExpired as exc:
-            raise RuntimeError("انتهت مهلة توليد الصوت (30 دقيقة) — النص طويل جداً") from exc
-        if proc.returncode != 0 or not out_mp3.exists():
-            tail = ((proc.stderr or "") + (proc.stdout or ""))[-500:]
-            raise RuntimeError(f"فشل توليد الصوت (exit {proc.returncode}): {tail}")
+        # Wave 5 — Popen مراقَب: بث stdout سطراً بسطر للكونسول الحي + إلغاء فوري
+        proc = subprocess.Popen(cmd, cwd=str(REMOTION_DIR), stdout=subprocess.PIPE,
+                                stderr=subprocess.STDOUT, text=True, bufsize=1)
+        if job:
+            job.register_process(proc)
+        out_lines: List[str] = []
+        assert proc.stdout is not None
+        for line in proc.stdout:
+            s = line.rstrip()
+            if not s:
+                continue
+            out_lines.append(s)
+            if job:
+                job.emit("tts", s[:240], None, {"log": True}, kind="stdout")
+            if job and job.cancel_event.is_set():
+                proc.terminate()
+                break
+        code = proc.wait(timeout=60)
+        if job:
+            job.unregister_process(proc)
+        if job and job.cancel_event.is_set():
+            raise RuntimeError("أُلغي توليد الصوت بإيقاف فوري — نُهيت العملية وسيُفرَّغ الـ VRAM")
+        if code != 0 or not out_mp3.exists():
+            tail = "\n".join(out_lines[-8:])[-500:]
+            raise RuntimeError(f"فشل توليد الصوت (exit {code}): {tail}")
 
         # stdout ينتهي بكائن JSON النتيجة (التفاصيل على stderr)
         voice_meta = {}
-        for line in reversed((proc.stdout or "").splitlines()):
+        for line in reversed(out_lines):
             line = line.strip()
             if line.startswith("{"):
                 try:
@@ -755,14 +825,23 @@ def run_render_stage(project_id: str, aspect: Optional[str], composition: Option
            "--props", str(props_path), "--out", str(out_mp4)]
     proc = subprocess.Popen(cmd, cwd=str(REMOTION_DIR), stdout=subprocess.PIPE,
                             stderr=subprocess.STDOUT, text=True, bufsize=1)
+    if job:
+        job.register_process(proc)
     assert proc.stdout is not None
     for line in proc.stdout:
         line = line.rstrip()
         if not line:
             continue
         if job:
-            job.emit("rendering", line[:300], 75, {"log": True}, kind="log")
+            job.emit("rendering", line[:300], 75, {"log": True}, kind="stdout")
+        if job and job.cancel_event.is_set():
+            proc.terminate()
+            break
     code = proc.wait(timeout=3900)
+    if job:
+        job.unregister_process(proc)
+    if job and job.cancel_event.is_set():
+        raise RuntimeError("أُلغي الرندر بإيقاف فوري — نُهيت عملية Remotion وسيُفرَّغ الـ VRAM")
     if code != 0 or not out_mp4.exists() or out_mp4.stat().st_size < 50_000:
         raise RuntimeError(f"فشل الرندر (exit {code}) — راجع سجل الرندر في الأحداث")
 
@@ -787,7 +866,8 @@ def run_auto_pipeline(payload: Dict[str, Any], job: Job) -> Dict[str, Any]:
     result: Dict[str, Any] = {"brand_id": brand_id, "aspect": aspect, "topic": topic}
 
     script = run_script_stage(brand_id, aspect, topic, payload.get("brief", ""),
-                              model=payload.get("model"), job=job)
+                              model=payload.get("model"), job=job,
+                              llm_mode=str(payload.get("llm_mode") or ""))
     result.update(script)
 
     project_id, pdir = _new_project_dir(brand_id)
@@ -1010,6 +1090,7 @@ class ScriptRequest(BaseModel):
     topic: str
     brief: str = ""
     model: Optional[str] = None
+    llm_mode: Literal["fast", "quality", "deterministic"] = "fast"
 
 
 class VoiceRequest(BaseModel):
@@ -1046,6 +1127,7 @@ class AutoRequest(BaseModel):
     voice: str = "habibi-eg"
     auto_approve: bool = True
     model: Optional[str] = None
+    llm_mode: Literal["fast", "quality", "deterministic"] = "fast"
     options: Optional[RenderOptions] = None
 
 
@@ -1075,10 +1157,37 @@ def health() -> Dict[str, Any]:
 def vram() -> Dict[str, Any]:
     return {
         "vram": get_gpu_vram_mb(),
+        "telemetry": get_gpu_telemetry(),
         "baton": BATON.snapshot(),
         "min_free_vram_mb_for_tts": CFG["vram_baton"]["min_free_vram_mb_for_tts"],
         "studio_name": CFG.get("studio_name"),
     }
+
+
+# ── Wave 5 — الإيقاف الفوري + تفريغ طوارئ (الكونسول الحي) ───────────────────
+
+@app.post("/api/jobs/{job_id}/force-stop")
+def job_force_stop(job_id: str) -> Dict[str, Any]:
+    """إيقاف فوري لمهمة جارية: إنهاء العمليات الفرعية + تفريغ LMStudio من الـ VRAM."""
+    with JOBS_LOCK:
+        job = JOBS.get(job_id)
+    if not job:
+        raise HTTPException(status_code=404, detail="المهمة غير موجودة أو انتهت بالفعل")
+    res = job.force_cancel(unload_fn=_baton.unload_all_llms)
+    return {"ok": True, "job_id": job_id, **res,
+            "telemetry": get_gpu_telemetry(), "baton": BATON.snapshot()}
+
+
+@app.post("/api/vram/force-unload")
+def vram_force_unload() -> Dict[str, Any]:
+    """طوارئ الشريط العلوي/الكونسول: تفريغ كل نماذج LMStudio فوراً (lms unload --all)."""
+    BATON.set("unloading")
+    vram = _baton.unload_all_llms()
+    BATON.set("idle")
+    tel = get_gpu_telemetry()
+    return {"ok": True,
+            "message_ar": f"فُرّغت كل نماذج LMStudio فوراً — الذاكرة الحرة الآن: {vram['free_mb']} MiB",
+            "vram": vram, "telemetry": tel, "baton": BATON.snapshot()}
 
 
 @app.get("/api/brands")
@@ -1097,7 +1206,8 @@ def brands() -> Dict[str, Any]:
 @app.post("/api/pipeline/script")
 def pipeline_script(req: ScriptRequest) -> Dict[str, Any]:
     try:
-        result = run_script_stage(req.brand_id, req.aspect, req.topic, req.brief, req.model)
+        result = run_script_stage(req.brand_id, req.aspect, req.topic, req.brief, req.model,
+                              llm_mode=req.llm_mode)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except RuntimeError as exc:

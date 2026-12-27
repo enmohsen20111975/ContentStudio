@@ -301,7 +301,10 @@ export function useStudioPipeline(): StudioPipeline {
       const res = await backendJson<Record<string, unknown>>('/pipeline/script', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ brand_id: brandId, aspect, topic: topic.trim(), brief: brief.trim() }),
+        body: JSON.stringify({
+          brand_id: brandId, aspect, topic: topic.trim(), brief: brief.trim(),
+          llm_mode: options.llmMode, // Wave 5 — مبدّل سرعة العقل
+        }),
       });
       const proj = await composeProject(
         {
@@ -327,7 +330,7 @@ export function useStudioPipeline(): StudioPipeline {
     } finally {
       setScriptLoading(false);
     }
-  }, [aspect, brandId, brief, composeProject, refreshOutputs, topic]);
+  }, [aspect, brandId, brief, composeProject, options, refreshOutputs, topic]);
 
   const generateVoice = useCallback(async (text?: string): Promise<boolean> => {
     if (!project) { toast.error('ولّد السكريبت أولاً — الصوت يعمل على مشروع قائم'); return false; }
@@ -412,6 +415,7 @@ export function useStudioPipeline(): StudioPipeline {
           aspect,
           topic: topic.trim(),
           brief: brief.trim(),
+          llm_mode: options.llmMode, // Wave 5 — مبدّل سرعة العقل
           options: {
             karaoke_captions: options.karaoke,
             master_audio: options.mastering,

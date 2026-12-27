@@ -13,7 +13,19 @@ export interface StudioOptions {
   screenStudio: boolean;   // إطار Screen-Studio على مشاهد اللقطات
   broll: boolean;          // B-Roll تلقائي (يشتغل فقط بمفتاح API — حالة صادقة)
   transition: 'fade' | 'slide' | 'wipe' | 'none';
+  llmMode: LlmMode;        // Wave 5 — مبدّل سرعة العقل (النموذج المحلي)
 }
+
+export type LlmMode = 'fast' | 'quality' | 'deterministic';
+
+/** أوضاع العقل (Wave 5) — القيم من الاختبارات الفعلية على كارت المالك (Agent.md). */
+export const LLM_MODES: Array<{
+  id: LlmMode; label_ar: string; icon_ar: string; hint_ar: string;
+}> = [
+  { id: 'fast', label_ar: 'سريع', icon_ar: '⚡', hint_ar: '~5 ثوانٍ · Qwen 7B · بث حي' },
+  { id: 'quality', label_ar: 'جودة عالية', icon_ar: '🧠', hint_ar: 'GPT-OSS 20B · عامية مصرية · بث حي' },
+  { id: 'deterministic', label_ar: 'حتمي فوري', icon_ar: '⚙️', hint_ar: '0 ثانية · 0 VRAM · بلا LLM' },
+];
 
 export const DEFAULT_OPTIONS: StudioOptions = {
   karaoke: true,
@@ -21,6 +33,7 @@ export const DEFAULT_OPTIONS: StudioOptions = {
   screenStudio: false,
   broll: false,
   transition: 'fade',
+  llmMode: 'fast',
 };
 
 export interface CommercialPreset {

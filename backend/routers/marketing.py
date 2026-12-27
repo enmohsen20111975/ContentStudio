@@ -21,7 +21,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Literal, Optional
 
 from fastapi import APIRouter, File, HTTPException, UploadFile
 from fastapi.responses import FileResponse
@@ -50,8 +50,9 @@ class RunRequest(BaseModel):
     render_engine: str = "remotion"          # remotion | hyperframes
     style_ref: Optional[str] = None          # اسم فيديو في media/style-reference
     voice_file: Optional[str] = None         # اسم كليب في media/voices
-    voice_engine: str = "edge_tts"           # habibi_clone | edge_tts
-    music_file: Optional[str] = None         # اسم ملف في media/music
+    voice_engine: str = "habibi_clone"       # habibi_clone | edge_tts (فشل Edge → Habibi تلقائياً)
+    music_file: Optional[str] = None         # اسم ملف في media/music (مزامنة الضربات)
+    llm_mode: Literal["fast", "quality", "deterministic"] = "fast"  # مبدّل السرعة (Wave 5)
 
 
 class ItemPatch(BaseModel):

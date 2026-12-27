@@ -4,15 +4,17 @@
  * (مدير التسويق / مصنع اليوم / مشاريعي والمصادر / المحرر اليدوي)
  * + فوتر ثابت أسفل الشاشة (mt-auto) يُدفع طبيعياً عند طول المحتوى.
  */
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Clapperboard, Factory, FolderKanban, Megaphone } from 'lucide-react';
 import { toast } from 'sonner';
 import { StudioBar } from '@/components/studio/StudioBar';
 import { StudioEditor } from '@/components/studio/StudioEditor';
 import { DailyFactoryHub } from '@/components/studio/DailyFactoryHub';
+import { LiveConsoleDrawer } from '@/components/studio/LiveConsoleDrawer';
 import { MarketingDirectorHub } from '@/components/studio/MarketingDirectorHub';
 import { ProjectSourcesHub } from '@/components/studio/ProjectSourcesHub';
 import { useStudioPipeline } from '@/lib/use-studio-pipeline';
+import { useLiveConsole } from '@/lib/use-live-console';
 import { useMarketing } from '@/lib/use-marketing';
 import { createScene, createTextElement, normalizeAdProjectDoc, type AdProjectDoc } from '@/lib/ad-project';
 import type { FactoryPrefill } from '@/lib/use-sources';
@@ -53,8 +55,22 @@ function seedDoc(): AdProjectDoc {
 export default function StudioPage() {
   const pipeline = useStudioPipeline();
   const marketing = useMarketing();
+  const liveConsole = useLiveConsole(); // Wave 5 — الكونسول الحي الموحّد
   const [tab, setTab] = useState<TabId>('marketing');
   const [editorDoc, setEditorDoc] = useState<AdProjectDoc>(seedDoc);
+
+  // الكونسول الحي: أي مهمة جارية (ريندر أو تلقائي) تفتح الدرج وتغذيه لحظياً
+  const pipelineJobId = pipeline.renderJob?.id || pipeline.autoJob?.id || '';
+  const evIndexRef = useRef(0);
+  const pipelineEvents = pipeline.renderJob?.events || pipeline.autoJob?.events || [];
+  useEffect(() => {
+    if (pipelineJobId) liveConsole.attach(pipelineJobId);
+  }, [pipelineJobId, liveConsole]);
+  useEffect(() => {
+    for (; evIndexRef.current < pipelineEvents.length; evIndexRef.current++) {
+      liveConsole.onEvent(pipelineEvents[evIndexRef.current]);
+    }
+  }, [pipelineEvents.length, liveConsole, pipelineEvents]);
 
   const onEditorDocChange = useCallback((next: AdProjectDoc) => {
     setEditorDoc(next);
@@ -80,7 +96,7 @@ export default function StudioPage() {
 
   const main = useMemo(() => {
     if (tab === 'marketing') {
-      return <MarketingDirectorHub c={marketing} />;
+      return <MarketingDirectorHub c={marketing} consoleCtl={liveConsole} />;
     }
     if (tab === 'editor') {
       return <StudioEditor doc={editorDoc} onDocChange={onEditorDocChange} />;
@@ -89,7 +105,7 @@ export default function StudioPage() {
       return <ProjectSourcesHub pipeline={pipeline} onConvertToFactory={convertToFactory} />;
     }
     return <DailyFactoryHub pipeline={pipeline} onOpenInEditor={openInEditor} />;
-  }, [convertToFactory, editorDoc, marketing, onEditorDocChange, openInEditor, pipeline, tab]);
+  }, [convertToFactory, editorDoc, liveConsole, marketing, onEditorDocChange, openInEditor, pipeline, tab]);
 
   return (
     <div className="min-h-screen flex flex-col ad-studio-bg">
@@ -140,6 +156,9 @@ export default function StudioPage() {
           <span>بدون تسجيل دخول · بدون بيانات مختلقة · النشر قرار المستخدم وحده</span>
         </div>
       </footer>
+
+      {/* Wave 5 — الكونسول الحي: يفتح تلقائياً مع أي مهمة + إيقاف فوري يفرّغ الـ VRAM */}
+      <LiveConsoleDrawer c={liveConsole} />
     </div>
   );
 }

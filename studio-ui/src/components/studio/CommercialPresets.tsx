@@ -15,7 +15,7 @@ import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 import {
-  COMMERCIAL_PRESETS, TRANSITION_OPTIONS, type CommercialPreset, type StudioOptions,
+  COMMERCIAL_PRESETS, LLM_MODES, TRANSITION_OPTIONS, type CommercialPreset, type StudioOptions,
 } from '@/lib/commercial-presets';
 
 /** بطاقة قالب تجاري واحدة — نقرة تطبّق المقاس + كل الخيارات مرة واحدة. */
@@ -210,5 +210,42 @@ export function SrtDownloadButton({ srtUrl, filename, size = 'sm' }: {
         تحميل الترجمة SRT
       </Button>
     </a>
+  );
+}
+
+/** Wave 5 — مبدّل سرعة العقل (100% رسومي): سريع ⚡ / جودة 🧠 / حتمي ⚙️.
+ *  مشترك بين «مدير التسويق» و«مصنع اليوم» — تعريف واحد (Rule 28). */
+export function LlmModeSwitcher({ value, disabled, onChange }: {
+  value: StudioOptions['llmMode'];
+  disabled?: boolean;
+  onChange: (m: StudioOptions['llmMode']) => void;
+}) {
+  const active = LLM_MODES.find((m) => m.id === value);
+  return (
+    <div className="space-y-1.5">
+      <div className="grid grid-cols-3 gap-1.5">
+        {LLM_MODES.map((m) => (
+          <button
+            key={m.id}
+            type="button"
+            disabled={disabled}
+            onClick={() => onChange(m.id)}
+            className={cn(
+              'rounded-lg border px-2 py-1.5 text-[11px] font-black transition disabled:opacity-50',
+              value === m.id
+                ? 'border-amber-600/70 bg-amber-600/15 text-amber-200'
+                : 'border-zinc-800 bg-zinc-900/60 text-zinc-400 hover:bg-zinc-800/60',
+            )}
+          >
+            {m.icon_ar} {m.label_ar}
+          </button>
+        ))}
+      </div>
+      {active && (
+        <p className="text-[10px] leading-5 text-zinc-500">
+          النموذج: <b className="text-amber-300">{active.hint_ar}</b>
+        </p>
+      )}
+    </div>
   );
 }

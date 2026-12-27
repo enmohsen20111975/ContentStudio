@@ -9,6 +9,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { trackJob, type JobEvent, type JobState } from '@/lib/use-studio-pipeline';
+import type { LiveConsoleController } from '@/lib/use-live-console';
 
 const BACKEND = '/api/backend';
 
@@ -66,6 +67,7 @@ export interface MarketingOptions {
   style_ref: string;
   voice_file: string;
   music_file: string;
+  llm_mode: 'fast' | 'quality' | 'deterministic'; // Wave 5 — مبدّل سرعة العقل
 }
 
 export function useMarketing() {
@@ -80,6 +82,7 @@ export function useMarketing() {
   const [options, setOptions] = useState<MarketingOptions>({
     render_engine: 'remotion', voice_engine: 'habibi_clone',
     style_ref: '', voice_file: 'default_egy.mp3', music_file: '',
+    llm_mode: 'fast',
   });
 
   const refreshOverview = useCallback(async () => {
@@ -175,7 +178,8 @@ export function useMarketing() {
     setOptions((prev) => ({ ...prev, [key]: value }));
   }, []);
 
-  const runSelected = useCallback(async () => {
+  /** Wave 5 — التشغيل مع تغذية الكونسول الحي: attach + تمرير كل أحداث SSE. */
+  const runSelected = useCallback(async (consoleCtl?: LiveConsoleController) => {
     if (!campaign || selected.size === 0) {
       toast.error('اختر عنصراً واحداً على الأقل من لوحة الحملة');
       return;
@@ -185,8 +189,10 @@ export function useMarketing() {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ item_ids: [...selected], ...options }),
       });
-      toast.info('بدأ الطابور التسلسلي — عنصر واحد في كل لحظة (عصا VRAM آمنة)');
+      consoleCtl?.attach(start.job_id);
+      toast.info(`بدأ الطابور التسلسلي (${options.llm_mode}) — عنصر واحد في كل لحظة (عصا VRAM آمنة)`);
       await trackJob(start.job_id, 'marketing-batch', (ev: JobEvent) => {
+        consoleCtl?.onEvent(ev);
         if (ev.message_ar) setRunningJob((prev) => prev ?? { id: start.job_id, kind: 'marketing-batch', status: 'running', events: [ev] });
         setRunningJob((prev) => prev ? { ...prev, events: [...prev.events, ev] } : prev);
       }).then(async (job: JobState) => {

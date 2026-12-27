@@ -169,6 +169,14 @@ def analyze_style_reference(video_path: Path) -> Dict[str, Any]:
                 for key in ("duration_sec", "avg_cut_sec", "fps", "cuts", "palette"):
                     if raw.get(key) is not None:
                         dna[key] = raw[key]
+                # Wave 5 — قياس القطع الفعلي من قائمة اللحظات (cuts) الحقيقية
+                cuts = raw.get("cuts") or raw.get("cut_times") or []
+                if isinstance(cuts, list) and len(cuts) >= 2 and not raw.get("avg_cut_sec"):
+                    gaps = [float(cuts[i + 1]) - float(cuts[i]) for i in range(len(cuts) - 1)
+                            if float(cuts[i + 1]) > float(cuts[i])]
+                    if gaps:
+                        dna["avg_cut_sec"] = round(sum(gaps) / len(gaps), 2)
+                        dna["cuts_count"] = len(cuts)
                 hyper_ok = True
                 tool_used = "hyperframes measure"
         except (subprocess.SubprocessError, json.JSONDecodeError, OSError):

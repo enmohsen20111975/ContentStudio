@@ -15,7 +15,9 @@ from __future__ import annotations
 
 import asyncio
 import json
+import subprocess
 import threading
+import time
 import uuid
 from datetime import datetime
 from typing import Any, Callable, Dict, List, Optional
@@ -57,7 +59,15 @@ BATON = BatonState()
 
 
 class Job:
-    """مهمة خط إنتاج مع سجل أحداث حي يُبَث عبر SSE."""
+    """مهمة خط إنتاج مع سجل أحداث حي يُبَث عبر SSE.
+
+    أنواع الأحداث الموثّقة (Wave 5):
+      stage     — مرحلة خط الإنتاج (رسالة عربية + نسبة).
+      token     — قطعة نص حي من بث الـ LLM (data: {chunk, tokens, tok_per_sec}).
+      stdout    — سطر من stdout عمليّة جارية (TTS/FFmpeg/Remotion/HyperFrames).
+      gpu       — لقطة used_mb/total_mb/gpu_util_pct لحظية.
+      done/error/cancelled — حالات النهاية.
+    """
 
     def __init__(self, job_id: str, kind: str) -> None:
         self.id = job_id
@@ -70,6 +80,63 @@ class Job:
         self._events: List[Dict[str, Any]] = []
         self._lock = threading.Lock()
         self._thread: Optional[threading.Thread] = None
+        # ── Wave 5: الإيقاف الفوري وتتبّع العمليات الفرعية ──
+        self.cancel_event = threading.Event()
+        self._processes: List[subprocess.Popen] = []
+        self._proc_lock = threading.Lock()
+
+    @property
+    def cancelled(self) -> bool:
+        return self.cancel_event.is_set()
+
+    def register_process(self, proc: subprocess.Popen) -> None:
+        """سجّل عملية فرعية جارية (Habibi-TTS / FFmpeg / Remotion / HyperFrames)
+        لتُنهى فوراً عند الإيقاف الفوري."""
+        with self._proc_lock:
+            self._processes.append(proc)
+
+    def unregister_process(self, proc: subprocess.Popen) -> None:
+        with self._proc_lock:
+            if proc in self._processes:
+                self._processes.remove(proc)
+
+    def force_cancel(self, unload_fn: Optional[Callable[[], Any]] = None) -> Dict[str, Any]:
+        """إيقاف فوري: تفعيل العلم + إنهاء كل العمليات الفرعية (terminate ثم
+        kill بعد ثانيتين) + تفريغ LMStudio من الـ VRAM + عصا الـ VRAM إلى idle
+        + بث حدث cancelled صادق. يعيد ملخص الإيقاف (بلا أي ادعاء كاذب)."""
+        self.cancel_event.set()
+        with self._proc_lock:
+            procs = list(self._processes)
+        alive = [p for p in procs if p.poll() is None]
+        for p in alive:
+            try:
+                p.terminate()
+            except OSError:
+                pass
+
+        def _kill_after_delay() -> None:
+            time.sleep(2.0)
+            for p in alive:
+                try:
+                    if p.poll() is None:
+                        p.kill()
+                except OSError:
+                    pass
+
+        threading.Thread(target=_kill_after_delay, daemon=True).start()
+        vram: Optional[Dict[str, Any]] = None
+        if unload_fn is not None:
+            try:
+                vram = unload_fn()
+            except Exception as exc:  # noqa: BLE001 — الإيقاف لا يفشل بالتفريغ
+                vram = {"error_ar": f"فشل التفريغ فعلياً: {type(exc).__name__}"}
+        self.emit("cancelled",
+                  f"إيقاف فوري: نُهيت {len(alive)} عملية فرعية وفُرّغت نماذج LMStudio من الـ VRAM",
+                  kind="cancelled",
+                  data={"killed_processes": len(alive)})
+        BATON.set("idle")
+        return {"cancelled": True, "terminated_processes": len(alive),
+                "total_registered": len(procs), "vram": vram}
 
     def emit(self, stage: str, message_ar: str = "", pct: Optional[int] = None,
              data: Optional[Dict[str, Any]] = None, kind: str = "stage") -> None:

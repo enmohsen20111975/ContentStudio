@@ -9,6 +9,7 @@ import React, { useRef, useState } from 'react';
 import { AudioLines, Film, Image as ImageIcon, Music4, Play, Sparkles, Upload, Volume2 } from 'lucide-react';
 import { toast } from 'sonner';
 import type { LibraryItem, MarketingController, MediaFolder } from '@/lib/use-marketing';
+import { LlmModeSwitcher } from '@/components/studio/CommercialPresets';
 import { cn } from '@/lib/utils';
 
 function FolderUploadButton({ folder, onUpload, busy }: {
@@ -92,6 +93,17 @@ export function CampaignStyleBar({ c }: { c: MarketingController }) {
 
   return (
     <div className="grid gap-3 lg:grid-cols-4">
+      {/* مبدّل سرعة العقل (Wave 5) — 100% رسومي */}
+      <section className="rounded-xl border border-zinc-800 bg-zinc-900/50 p-3">
+        <h3 className="mb-2 flex items-center gap-1.5 text-xs font-black text-amber-300">
+          <Sparkles className="h-4 w-4" /> سرعة العقل
+        </h3>
+        <LlmModeSwitcher value={c.options.llm_mode} onChange={(m) => c.setOption('llm_mode', m)} />
+        <p className="mt-1.5 text-[10px] leading-5 text-zinc-500">
+          يُستخدم في سكريبتات الطابور التسلسلي — التوكنات تُبث لحظياً في الكونسول الحي.
+        </p>
+      </section>
+
       {/* الإستايل المرجعي */}
       <section className="rounded-xl border border-zinc-800 bg-zinc-900/50 p-3">
         <header className="mb-2 flex items-center justify-between">

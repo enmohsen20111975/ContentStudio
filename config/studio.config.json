@@ -12,6 +12,30 @@
     "embedding_model": "text-embedding-nomic-embed-text-v1.5",
     "fallback_models": ["glm-4.7-flash", "qwen2.5-7b-instruct"]
   },
+  "llm_modes": {
+    "fast": {
+      "model": "qwen2.5-7b-instruct",
+      "gpu_ratio": "max",
+      "context_length": 8192,
+      "stream": true,
+      "label_ar": "سريع (~5 ثوانٍ · Qwen 7B)"
+    },
+    "quality": {
+      "model": "gpt-oss-20b",
+      "gpu_ratio": 0.45,
+      "context_length": 8192,
+      "reasoning_effort": "low",
+      "stream": true,
+      "label_ar": "جودة عالية (بث حي · GPT-OSS 20B)"
+    },
+    "deterministic": {
+      "model": "",
+      "gpu_ratio": 0,
+      "context_length": 0,
+      "stream": false,
+      "label_ar": "حتمي فوري (0 ثانية · 0 VRAM)"
+    }
+  },
   "vram_baton": {
     "min_free_vram_mb_for_tts": 6000,
     "unload_timeout_sec": 30,
