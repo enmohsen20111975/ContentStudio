@@ -1,23 +1,27 @@
 'use client';
 /**
- * page.tsx — غلاف الاستوديو: شريط علوي + ثلاثة تبويبات (مشاريعي والمصادر / مصنع اليوم / المحرر اليدوي)
+ * page.tsx — غلاف الاستوديو: شريط علوي + أربعة تبويبات
+ * (مدير التسويق / مصنع اليوم / مشاريعي والمصادر / المحرر اليدوي)
  * + فوتر ثابت أسفل الشاشة (mt-auto) يُدفع طبيعياً عند طول المحتوى.
  */
 import React, { useCallback, useMemo, useState } from 'react';
-import { Clapperboard, Factory, FolderKanban } from 'lucide-react';
+import { Clapperboard, Factory, FolderKanban, Megaphone } from 'lucide-react';
 import { toast } from 'sonner';
 import { StudioBar } from '@/components/studio/StudioBar';
 import { StudioEditor } from '@/components/studio/StudioEditor';
 import { DailyFactoryHub } from '@/components/studio/DailyFactoryHub';
+import { MarketingDirectorHub } from '@/components/studio/MarketingDirectorHub';
 import { ProjectSourcesHub } from '@/components/studio/ProjectSourcesHub';
 import { useStudioPipeline } from '@/lib/use-studio-pipeline';
+import { useMarketing } from '@/lib/use-marketing';
 import { createScene, createTextElement, normalizeAdProjectDoc, type AdProjectDoc } from '@/lib/ad-project';
 import type { FactoryPrefill } from '@/lib/use-sources';
 import { cn } from '@/lib/utils';
 
-type TabId = 'factory' | 'sources' | 'editor';
+type TabId = 'marketing' | 'factory' | 'sources' | 'editor';
 
 const TABS: { id: TabId; label: string; icon: React.ReactNode }[] = [
+  { id: 'marketing', label: 'مدير التسويق', icon: <Megaphone className="w-4 h-4" /> },
   { id: 'factory', label: 'مصنع اليوم', icon: <Factory className="w-4 h-4" /> },
   { id: 'sources', label: 'مشاريعي والمصادر', icon: <FolderKanban className="w-4 h-4" /> },
   { id: 'editor', label: 'المحرر اليدوي', icon: <Clapperboard className="w-4 h-4" /> },
@@ -48,7 +52,8 @@ function seedDoc(): AdProjectDoc {
 
 export default function StudioPage() {
   const pipeline = useStudioPipeline();
-  const [tab, setTab] = useState<TabId>('factory');
+  const marketing = useMarketing();
+  const [tab, setTab] = useState<TabId>('marketing');
   const [editorDoc, setEditorDoc] = useState<AdProjectDoc>(seedDoc);
 
   const onEditorDocChange = useCallback((next: AdProjectDoc) => {
@@ -74,6 +79,9 @@ export default function StudioPage() {
   }, [pipeline]);
 
   const main = useMemo(() => {
+    if (tab === 'marketing') {
+      return <MarketingDirectorHub c={marketing} />;
+    }
     if (tab === 'editor') {
       return <StudioEditor doc={editorDoc} onDocChange={onEditorDocChange} />;
     }
@@ -81,7 +89,7 @@ export default function StudioPage() {
       return <ProjectSourcesHub pipeline={pipeline} onConvertToFactory={convertToFactory} />;
     }
     return <DailyFactoryHub pipeline={pipeline} onOpenInEditor={openInEditor} />;
-  }, [convertToFactory, editorDoc, onEditorDocChange, openInEditor, pipeline, tab]);
+  }, [convertToFactory, editorDoc, marketing, onEditorDocChange, openInEditor, pipeline, tab]);
 
   return (
     <div className="min-h-screen flex flex-col ad-studio-bg">

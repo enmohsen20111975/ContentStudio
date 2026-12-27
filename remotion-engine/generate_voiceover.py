@@ -281,14 +281,19 @@ def _sentence_subtitles(text: str, duration: float):
 
 
 # ── Habibi-TTS EGY (صوت مصري محلي — أصوات متعددة عبر voices/profiles.json) ──
-def generate_habibi(text: str, out_path: Path, profile_id: str = 'habibi-eg-male'):
+def generate_habibi(text: str, out_path: Path, profile_id: str = 'habibi-eg-male',
+                    ref_audio: str = '', ref_text: str = ''):
     """Generate via Habibi-TTS Specialized EGY. No fallback. Returns (dur, subs).
-    يستدعي CLI بمسار صريح من sys.executable — لا اعتماد على PATH (profile_id من voices/profiles.json)."""
+    يستدعي CLI بمسار صريح من sys.executable — لا اعتماد على PATH (profile_id من voices/profiles.json).
+    Wave 4: --ref-audio / --ref-text يسمحان باستنساخ صوت مخصص (media/voices/<clip>)
+    — override صريح على المرجع الافتراضي، وغياب الملف خطأ واضح بلا أي صمت (Rule 27)."""
     # 1) Pre-flight للبيئة ثم العينة المرجعية من السجل (غياب الملف = خطأ صريح — Rule 27).
     _habibi_preflight()
     profile = resolve_speaker_profile(profile_id)
-    ref_audio = Path(profile['ref_audio_path'])
-    ref_text = str(profile.get('ref_text') or '')
+    ref_path = Path(ref_audio).resolve() if ref_audio else Path(profile['ref_audio_path'])
+    if not ref_path.exists():
+        raise RuntimeError(f'Habibi: ملف الصوت المرجعي غير موجود — {ref_path}')
+    ref_txt = ref_text if ref_audio else str(profile.get('ref_text') or '')
     # 2) تحرير VRAM من LMStudio قبل التوليد على CUDA (LMS_AUTO_UNLOAD=1) — لا يكسر التشغيل.
     release_lmstudio_vram()
     # 3) CLI بمسار صريح.
@@ -297,9 +302,9 @@ def generate_habibi(text: str, out_path: Path, profile_id: str = 'habibi-eg-male
     tmp_dir = out_path.parent / f'{out_path.stem}_habibi_tmp'
     tmp_dir.mkdir(parents=True, exist_ok=True)
     wav_path = tmp_dir / 'out.wav'
-    cmd = cli + ['-m', 'Specialized', '-d', 'EGY', '-r', str(ref_audio)]
-    if ref_text:
-        cmd += ['-s', ref_text]
+    cmd = cli + ['-m', 'Specialized', '-d', 'EGY', '-r', str(ref_path)]
+    if ref_txt:
+        cmd += ['-s', ref_txt]
     cmd += ['-t', text, '-o', str(tmp_dir), '-w', 'out.wav', '--device', HABIBI_DEVICE]
     print('Habibi-TTS EGY: generating on NVIDIA CUDA GPU', file=sys.stderr, flush=True)
     started = time.monotonic()
@@ -415,10 +420,12 @@ def generate_piper(text: str, model_path: str, rate_str: str, out_path: Path):
 
 
 def generate(text: str, voice: str = 'habibi-eg', rate: str = '+0%',
-             volume: str = '+0%', out_path: Path = None) -> dict:
+             volume: str = '+0%', out_path: Path = None,
+             ref_audio: str = '', ref_text: str = '') -> dict:
     """Unified entry point. كل محرك صريح — لا تحوّل تلقائي عند الفشل.
     voice: 'habibi-eg' (مصري محلي، افتراضي) | 'ar-EG-ShakirNeural' (edge) |
-           'ar'/'en' (gtts) | 'piper'/'kareem' (piper)."""
+           'ar'/'en' (gtts) | 'piper'/'kareem' (piper).
+    Wave 4: ref_audio/ref_text — استنساخ صوت مخصص (habibi فقط، override صريح)."""
     if out_path is None:
         out_path = ASSETS_VOICES / f'vo_{abs(hash(text)) & 0xFFFFFFFFFF:x}.mp3'
     out_path.parent.mkdir(parents=True, exist_ok=True)
@@ -429,8 +436,9 @@ def generate(text: str, voice: str = 'habibi-eg', rate: str = '+0%',
 
     if voice in ('habibi-eg', 'habibi-eg-male', 'habibi-eg-female'):
         # الأصوات المصرية المحلية (habibi-eg مرادف خلفي للمذيع الرجالي) — لا fallback.
-        duration, subtitles = generate_habibi(text, out_path, profile_id=voice)
-        engine = 'habibi-tts (EGY)'
+        duration, subtitles = generate_habibi(text, out_path, profile_id=voice,
+                                              ref_audio=ref_audio, ref_text=ref_text)
+        engine = 'habibi-tts (EGY)' if not ref_audio else 'habibi-tts (EGY custom clone)'
     elif '-' in voice and voice not in ('ar', 'en'):
         # Edge TTS — فشل يوقف العملية (لا تحوّل إلى gTTS).
         duration, subtitles = generate_edge_tts(text, voice, rate, volume, out_path)
@@ -458,6 +466,8 @@ if __name__ == '__main__':
     parser.add_argument('--rate', default='+0%')
     parser.add_argument('--volume', default='+0%')
     parser.add_argument('--out', default=None)
+    parser.add_argument('--ref-audio', default='', help='Wave 4: ملف صوت مرجعي مخصص لاستنساخ الصوت (habibi فقط)')
+    parser.add_argument('--ref-text', default='', help='Wave 4: نص العينة المرجعية المخصصة (اختياري)')
     parser.add_argument('--check-voice', metavar='ENGINE', help='فحص جاهزية المحرك (JSON بدون توليد): habibi-eg-male | habibi-eg-female | habibi-eg-podcast | ...')
     parser.add_argument('--dialogue-json', metavar='PATH', help='ملف scenes[] (عقد Wave 1) لتوليد بودكاست حواري متعدد الأصوات')
     parser.add_argument('--voice-mode', default='podcast', choices=list(DIALOGUE_VOICE_MODES), help='solo_male | solo_female | podcast (مع --dialogue-json)')
@@ -490,5 +500,6 @@ if __name__ == '__main__':
     if not args.text:
         parser.error('--text مطلوب (أو استخدم --check-voice ENGINE أو --dialogue-json PATH)')
     out = Path(args.out) if args.out else None
-    result = generate(args.text, args.voice, args.rate, args.volume, out)
+    result = generate(args.text, args.voice, args.rate, args.volume, out,
+                      ref_audio=args.ref_audio, ref_text=args.ref_text)
     print(json.dumps(result, ensure_ascii=False, indent=2))

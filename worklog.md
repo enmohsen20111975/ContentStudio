@@ -1,10 +1,44 @@
 # worklog.md — سجل العمل المستمر في ContentStudio
 
-> آخر تحديث: 2026-12-25 — **Wave 3: القفزة التجارية ومستوى الوكالات (Commercial Polish & Agency Pipeline)** — مكتمل ومُتحقَّق منه فعلياً (رندر حقيقي + ffprobe) وجاهز للدفع على `main`.
+> آخر تحديث: 2026-12-25 — **Wave 4: مدير التسويق الحي لشركة M2Y (M2Y Living Marketing Director)** — مكتمل ومُتحقَّق منه فعلياً (`check:all` 0 أخطاء + `build` ناجح + `49/49` اختبار دخاني) وجاهز للدفع على `main`.
 
 ---
 
-## Wave 3 — القفزة التجارية ومستوى الوكالات (هذا التسليم)
+## Wave 4 — مدير التسويق الحي لشركة M2Y (هذا التسليم)
+
+التحويل الكامل لـ ContentStudio إلى مدير التسويق الحقيقي للمشروعين (`GLMinvestment / invest.m2y.net` و`M2Y-Education-Platform`) — من الفكرة إلى الحملة الأسبوعية إلى الطابور التسلسلي إلى باقة النشر، **صفر تبعيات جديدة** (hyperframes 0.10.79 كان مثبتاً + Python stdlib/fastapi فقط) ومسارات المشاريع من سجل المصادر حصراً (لا مسارات شخصية — Rule 61).
+
+### المخرج 4.1 — الموصلات العميقة + حراس الصدق (`core/connectors/`)
+- **`m2y_education.py` (قراءة فقط):** جرد الشهادات الـ 7 (أسئلة `exam-bank.json` الحقيقية + بطاقات `flashcards.json` + `manifest.json`)، دروس `content/school/{math,physics}` مع الفخاخ الامتحانية من كتل `exam-tip`، واكتشاف المحاكيات (`plc/spice-lab/logic/ac-pipe-lab/kinetic-lab/mechanical-civil`) والأدوات المجانية — كل رقم من ملف مقروء فعلياً.
+- **حارس M2Y الإلزامي `validate_m2y_education_copy()`:** يمنع أي وعد «ذكاء اصطناعي / AI / AI-powered / مدعومة بالذكاء» ويوجّه للصياغة الصادقة (محركات علمية حتمية في المتصفح).
+- **`glm_investment.py`:** نبض السوق + رادار السيولة حي عبر `brands/invist_egx/adapter.py` + منجزات `worklog.md` المقروءة.
+- **حارس GLM الإلزامي `validate_glm_public_copy()`:** منع لغة ضرب الوقف/الستوب نهائياً + توحيد CTA على `invest.m2y.net` (رفض invist/أي نسخة، مع www) + رفض الأرقام بلا حزمة حية (الدومين القانوني نفسه مستثنى من فحص الأرقام).
+
+### المخرج 4.2 — مخطط حملة الأسبوع (`core/marketing/campaign_planner.py`)
+- خطة حتمية 0-VRAM من **7–14 عنصر متوازن** عبر 5 أعمدة تجارية (محاكي حي / سؤال شهادة / فخ ثانوية / رادار سيولة / جولة SaaS) من المحتوى المكتشف، وتعبئة قوالب تحريرية صادقة عند غياب المصادر — كل عنوان يمر عبر الحارس قبل الحفظ في `outputs/campaigns/<id>.json`، مع خطاف `polish_titles_with_llm` اختياري عبر VRAMBaton يرفض مخرجاته إذا خالفت الحراس.
+
+### المخرج 4.3 — الطابور التسلسلي + الأغلفة + باقة النشر (`core/marketing/`)
+- **`batch_runner.py`:** العناصر المختارة **واحداً تلو الآخرى حصراً**: تقاط حي (بمصدر مسجّل) → سكريبت LLM عبر `VRAMBaton` (وسقوط حتمي صادق من الحقائق عند غياب LMStudio) → تفريغ VRAM (≥6000MiB قبل أي صوت CUDA) → صوت (Habibi Clone عبر `--ref-audio` من `media/voices` أو Edge-TTS 0-VRAM) → هندسة إذاعية + Auto-Ducking + كاريوكي + SRT → رندر Remotion أو HyperFrames وفق Style DNA → `thumbnail.png` → `publish_kit.json` بعد الحراس. بث SSE لحظي + إيقاف آمن بين العناصر + سجل نجاح/فشل صادق لكل عنصر.
+- **`thumbnail_gen.py`:** `ffmpeg frame grab` حقيقي (0 VRAM) بمقاسات 1080×1920 / 1280×720 / 1080×1080 مع `render-still.mjs` احتياطاً — لا صورة وهمية.
+- **`publish_kit.py`:** باقة 4 منصات (`tiktok_reels / youtube / facebook_linkedin / telegram`) من نصوص المشروع نفسها، الحراس مطبقون على كل النصوص، و`send_to_telegram()` بضغطة المالك الصريحة فقط — بلا `TELEGRAM_BOT_TOKEN/CHAT_ID` يفشل برسالة صادقة (صفر رسائل وهمية).
+
+### المخرج 4.4 — مكتبة الوسائط + استنساخ الصوت + HyperFrames
+- **`core/media/studio_library.py`:** المجلدات الموحدة (`style-reference / voices / music / raw-video / export`) برفع آمن (امتداد/حجم/منع اجتياز مسارات) و`default_egy.mp3` مضمون ديناميكياً من المرجع المعتمد، و**Style DNA حقيقي**: `hyperframes measure` (بمتصفح chrome-headless-shell المحلي) بسقوط `ffprobe` موثّق → `style_dna.json` (duration/aspect/avg_cut/pacing/palette/motion/caption_zone) بجوار الفيديو.
+- **`remotion-engine/generate_voiceover.py`:** `--ref-audio / --ref-text` لاستنساخ صوت مخصص (override صريح، غياب الملف = خطأ واضح) — و`backend/server.py: run_voice_stage` أصبح يدعم `voice_engine: habibi_clone | edge_tts` بإعادة استخدام نفس خط الهندسة/الكاريوكي بالكامل (Rule 28 — بلا نسخة ثانية).
+- **`core/render/hyperframes_runner.py`:** تركيبة HTML+CSS+JS ذاتية الاكتفاء (RTL بخط Cairo، حركة CSS بتوقيت Style DNA، كاريوكي كلمة بكلمة من `captions_words.json`، صوت مضمّن، staging الصور إلى `assets/`) تُرندر عبر `./node_modules/.bin/hyperframes render` مع `PUPPETEER_EXECUTABLE_PATH/CHROME_PATH` المحلي — وفشل = `hyperframes lint` + رسالة عربية صادقة (Rule 27) والنسخة النهائية تُنسخ إلى `media/export/`.
+
+### المخرج 4.5 — غرفة قيادة «مدير التسويق» (`studio-ui`)
+- **`backend/routers/marketing.py`** مركّب في `server.py` تحت `/api/marketing`: overview/library/upload/file/analyze-style + campaigns CRUD + run(SSE)/cancel + PATCH item + publish-telegram.
+- **تبويب أول جديد `مدير التسويق`** (`page.tsx`): بطاقتا المشروعين بحالة اتصال حية وعدادات حقيقية + «ولّد خطة حملة الأسبوع» (7/10/14) + **`CampaignStyleBar`** (اختيار ريل مرجعي + «تحليل الإستايل» يعرض الإيقاع/القطع + صوت مذيع بمعاينة صوتية + رفع كليب + موسيقى + مفتاحا المحركين) + **لوحة الحملة** (فلاتر الكل/دليل الاستثمار/M2Y/جاهز/منشور + checkboxes + سجل حي + إيقاف آمن) + **`PublishKitCard`** (مشغل فيديو + معاينة غلاف + تحميل MP4/SRT/PNG بنقرة + تبويبات المنصات بنسخ فوري + إرسال تليجرام + «تم النشر ✓») — كل تفاعل بنقرة، صفر كتابة، وألوان `emerald/teal/amber/rose` حصراً.
+
+### التحقق (تشغيل فعلي)
+- `bun run check:all` = **0 أخطاء** (py_compile شامل للملفات الجديدة + tsc لـ remotion-engine وstudio-ui) — من أول تشغيل.
+- `bun run build` = **نجاح كامل** (Compiled successfully + 4/4 static pages) — وصفر `indigo/violet/purple` في `studio-ui/src/`.
+- `python3 scripts/test_wave4_smoke.py` = **49/49** بأدلة حقيقية: الحارسان يمنعان كل الأنماط الممنوعة، فيديو مرجعي مؤقت (ffmpeg) حُلّل إلى Style DNA حقيقي ثم نُظّف، تركيبة HyperFrames سليمة RTL/Cairo/كاريوكي/ألوان هوية، حملة متوازنة على المشروعين (7–14، ≥3 أعمدة، حراس ✓)، باقة 4 منصات + فشل تليجرام الصادق بلا env، وTestClient على 11 نقطة `/api/marketing` (overview/library/voices/analyze/generate/detail/PATCH/telegram/cancel/DELETE) — **بلا أي كتابة في أي مشروع خارجي**.
+
+---
+
+## Wave 3 — القفزة التجارية ومستوى الوكالات (سابقاً)
 
 ### المخرج 3.1 — هندسة الصوت الإذاعية + Auto-Ducking (`core/audio/mastering.py` — 226 سطراً)
 - **FFmpeg خالص — 0 VRAM بالتصميم**: قص الصمت الميت بنعومة (`silenceremove` عتبة -45dB مع حفظ 120/180ms لحماية حروف العربية) → معايرة البث العالمي **EBU R128** (`loudnorm=I=-14:TP=-1.5:LRA=11`) **بتمريرين** (تمرير قياس + تطبيق خطي؛ عند فشل تحليل القياس: تمرير واحد ديناميكي **مُعلَن بصدق** في warnings).

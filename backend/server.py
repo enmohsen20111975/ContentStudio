@@ -470,8 +470,15 @@ def run_voice_stage(project_id: str, text: str, voice: str,
                     job: Optional[Job] = None,
                     master_audio: bool = True,
                     music_src: Optional[str] = None,
-                    karaoke_captions: bool = True) -> Dict[str, Any]:
+                    karaoke_captions: bool = True,
+                    ref_audio: str = "",
+                    voice_engine: str = "") -> Dict[str, Any]:
     """المرحلة 2ب — Habibi-TTS EGY عبر .venv-gpu كـ Subprocess معزول.
+
+    Wave 4 — محركان اختياريان (voice_engine):
+      "" / "habibi_clone" : Habibi-TTS CUDA — وref_audio (كليب media/voices)
+                            يستنسخ صوتاً مخصصاً عبر --ref-audio (عصا VRAM إلزامية).
+      "edge_tts"          : Edge-TTS فوري 0-VRAM (ar-EG-ShakirNeural/Salma).
 
     Wave 3 بعد التوليد مباشرة (0 VRAM — CPU حصراً):
       - هندسة إذاعية: قص صمت + EBU R128 + دمج موسيقى مع Auto-Ducking (اختياري).
@@ -484,37 +491,64 @@ def run_voice_stage(project_id: str, text: str, voice: str,
     if not text.strip():
         raise ValueError("لا يوجد نص تعليق صوتي — اكتب السكريبت أو ولّده أولاً")
 
-    ensure_vram_for_tts(job)
-    if job:
-        job.emit("tts", f"توليد الصوت المصري ({voice}) — يستغرق نحو 20 ثانية…", 55)
-    BATON.set("tts")
+    if voice_engine == "edge_tts":
+        # 0 VRAM — بلا تفريغ ولا بيئة CUDA (فشل الشبكة = خطأ صادق، لا تحويل خفي)
+        if job:
+            job.emit("tts", "توليد الصوت عبر Edge-TTS (0 VRAM)…", 55)
+        BATON.set("tts")
+        if str(REMOTION_DIR) not in sys.path:
+            sys.path.insert(0, str(REMOTION_DIR))
+        from generate_voiceover import generate as _gen_vo  # noqa: PLC0415
+        edge_voice = voice if str(voice).startswith("ar-") else "ar-EG-ShakirNeural"
+        try:
+            res = _gen_vo(text, voice=edge_voice, out_path=out_mp3)
+        except Exception as exc:  # noqa: BLE001 — خطأ صادق واضح على الحد
+            raise RuntimeError(f"فشل Edge-TTS فعلياً: {type(exc).__name__}: {exc}") from exc
+        voice_meta: Dict[str, Any] = {
+            "duration_sec": res.get("duration_sec"),
+            "subtitles": res.get("subtitles") or [],
+            "engine": res.get("engine") or f"edge-tts ({edge_voice})",
+        }
+    else:
+        ensure_vram_for_tts(job)
+        if ref_audio:
+            ref_path = Path(ref_audio)
+            if not ref_path.is_file():
+                raise ValueError(f"كليب الصوت المرجعي غير موجود: «{ref_path.name}» — اختر كليباً من مكتبة الأصوات")
+            if job:
+                job.emit("tts", f"استنساخ صوت مخصص من «{ref_path.name}» على CUDA…", 55)
+        if job:
+            job.emit("tts", f"توليد الصوت المصري ({voice}) — يستغرق نحو 20 ثانية…", 55)
+        BATON.set("tts")
 
-    venv_python = (ROOT / CFG["tts"]["venv_python"]).resolve()
-    if not venv_python.exists():
-        raise RuntimeError(
-            f"بيئة الصوت غير موجودة: {venv_python} — ثبّت .venv-gpu أولاً "
-            "(لا تحويل تلقائي إلى محرك آخر — صوت المالك المعتمد فقط)")
-    cmd = [str(venv_python), "generate_voiceover.py",
-           "--text", text, "--voice", voice, "--out", str(out_mp3)]
-    try:
-        proc = subprocess.run(cmd, cwd=str(REMOTION_DIR), capture_output=True,
-                              text=True, timeout=1800)
-    except subprocess.TimeoutExpired as exc:
-        raise RuntimeError("انتهت مهلة توليد الصوت (30 دقيقة) — النص طويل جداً") from exc
-    if proc.returncode != 0 or not out_mp3.exists():
-        tail = ((proc.stderr or "") + (proc.stdout or ""))[-500:]
-        raise RuntimeError(f"فشل توليد الصوت (exit {proc.returncode}): {tail}")
+        venv_python = (ROOT / CFG["tts"]["venv_python"]).resolve()
+        if not venv_python.exists():
+            raise RuntimeError(
+                f"بيئة الصوت غير موجودة: {venv_python} — ثبّت .venv-gpu أولاً "
+                "(لا تحويل تلقائي إلى محرك آخر — صوت المالك المعتمد فقط)")
+        cmd = [str(venv_python), "generate_voiceover.py",
+               "--text", text, "--voice", voice, "--out", str(out_mp3)]
+        if ref_audio:
+            cmd += ["--ref-audio", str(Path(ref_audio).resolve())]
+        try:
+            proc = subprocess.run(cmd, cwd=str(REMOTION_DIR), capture_output=True,
+                                  text=True, timeout=1800)
+        except subprocess.TimeoutExpired as exc:
+            raise RuntimeError("انتهت مهلة توليد الصوت (30 دقيقة) — النص طويل جداً") from exc
+        if proc.returncode != 0 or not out_mp3.exists():
+            tail = ((proc.stderr or "") + (proc.stdout or ""))[-500:]
+            raise RuntimeError(f"فشل توليد الصوت (exit {proc.returncode}): {tail}")
 
-    # stdout ينتهي بكائن JSON النتيجة (التفاصيل على stderr)
-    voice_meta: Dict[str, Any] = {}
-    for line in reversed((proc.stdout or "").splitlines()):
-        line = line.strip()
-        if line.startswith("{"):
-            try:
-                voice_meta = json.loads(line)
-                break
-            except json.JSONDecodeError:
-                continue
+        # stdout ينتهي بكائن JSON النتيجة (التفاصيل على stderr)
+        voice_meta = {}
+        for line in reversed((proc.stdout or "").splitlines()):
+            line = line.strip()
+            if line.startswith("{"):
+                try:
+                    voice_meta = json.loads(line)
+                    break
+                except json.JSONDecodeError:
+                    continue
     subtitles = voice_meta.get("subtitles") or []
     duration = float(voice_meta.get("duration_sec") or 0.0)
     engine = str(voice_meta.get("engine") or "habibi-tts (EGY)")
@@ -950,6 +984,11 @@ app.include_router(projects_router)
 from backend.routers.media import router as media_router  # noqa: E402
 
 app.include_router(media_router)
+
+# Wave 4 — موجّه «مدير التسويق» (الموصلات + مكتبة الوسائط + الحملات + النشر)
+from backend.routers.marketing import router as marketing_router  # noqa: E402
+
+app.include_router(marketing_router)
 
 
 class ScriptRequest(BaseModel):
