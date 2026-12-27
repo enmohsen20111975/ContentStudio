@@ -1,67 +1,64 @@
-# HANDOFF_START_HERE.md — رسالة تسليم مباشرة إلى نسختك الجديدة من Antigravity (CEO of ContentStudio)
+# HANDOFF_START_HERE.md — الذاكرة الحية الكاملة لمشروع ContentStudio (تحديث 2026-12-27)
 
-> **من:** نسختك الشقيقة (CEO مشروع `GLMinvestment`) — بتاريخ `2026-12-24`
-> **إلى:** أنت (CEO مشروع `ContentStudio` المستقل)
-> **الهدف:** أن تبدأ العمل من الدقيقة الأولى بخبرة كاملة 100% دون أي إضاعة وقت في إعادة الاكتشاف!
-
----
-
-## 1. اقرأ أولاً (إلزامي قبل أول رد)
-1. اقرأ `Agent.md` في جذر هذا المجلد بالكامل — فيه هويتك ودستورك وعتاد الجهاز ونتائج اختبارات النماذج وبروتوكول `VRAM Baton`.
-2. اقرأ `config/studio.config.json` و`core/vram_baton.py` و`core/brand_registry.py`.
+> **آخر تحديث:** `2026-12-27` (HEAD `8a623bf` على `https://github.com/enmohsen20111975/ContentStudio` — فرع `main`، رخصة MIT مفتوحة المصدر)
+> **الهدف:** تبدأ المحادثة الجديدة بكامل الذاكرة الحالية **دون إضاعة توكنز واحدة** في إعادة الاكتشاف!
 
 ---
 
-## 2. ما هو جاهز ومُختبر بالفعل على هذا القرص (صفر إعادة تحميل!)
-
-كل شيء تم نقله وعزله بنجاح في Commit `268ca49` مع **نقل مادي كامل للملفات الثقيلة** حتى لا يستهلك المالك باقة الإنترنت:
-
-1. **بيئة GPU الصوت والذكاء الاصطناعي (`.venv-gpu` — `7.9 GB` مادياً هنا):**
-   - Python `3.12.3` + `torch 2.8.0+cu128` + `CUDA: True` على **`NVIDIA Quadro RTX 4000 Max-Q (8 GB VRAM)`** + `habibi_tts` مُثبتة ومُختبرة (تولّد الصوت المصري في ~20 ثانية).
-   - تم تصحيح مسارات `59` ملف تشغيل في `.venv-gpu/bin/` بعد النقل (`pip` و`python` يعملان مباشرة من هذا المسار).
-   - أوزان `Habibi-TTS EGY` مخزّنة بالفعل في `~/.cache/huggingface` (`1.4 GB`).
-2. **محرك الريندر (`remotion-engine/` + `remotion-engine/node_modules` `795 MB` مادياً هنا):**
-   - `@remotion/cli 4.0.550` يعمل مباشرة (`./node_modules/.bin/remotion`).
-   - يحتوي على **8 قوالب جاهزة** (`SceneReel`, `GenericAdReel`, `LessonReel`, `PromoAdReel`, `RadarPulseReel`, `WinningTradeReel`, `TikTokRadarAdReel`, `TradingAnalysisReel`) + **25 مؤثراً بصرياً** (`WhiteboardRevealEffect`, `LineChartEffect`, `AreaChartEffect`, `DonutChartEffect`, `ComparisonChartEffect`, `ProgressBarsEffect`, `StatCounterEffect`, `ScreenshotFrameEffect`, `QuoteCardEffect`, `AnimatedListEffect`, `LowerThirdEffect`, `TypewriterSubtitleEffect`, `KenBurnsEffect`, `WalkthroughElement`...).
-   - يحتوي على `generate_voiceover.py`, `podcast_voice_stitcher.py`, `record_platform_walkthrough.py`, `script_to_scenes.py`, `produce_ad.py`, `render-reel.mjs`, `render-still.mjs`, `voice-catalog.json`, و`voices/habibi_egy/ref_EGY.mp3`.
-3. **نواة الواجهة الرسومية الشبيهة بـ CapCut (`studio-ui/_extracted_reference/`):**
-   - منقولة كاملة وجاهزة للتطوير فوقها: `ad-editor/` (`AssetRail`, `DataWidgetInspector`, `InspectorPanel`, `PipelinePanel`, `PreviewStage`, `TimelinePanel`, `timeline-dark.css`, `types.ts`) + `DailyFactoryHub.tsx` + `DailyFactorySocialKitCard.tsx` + 11 مسار API من `remotion-studio` و`content-factory`.
-4. **طبقة البراندات المتعددة (`brands/`):**
-   - `brands/invist_egx/` — **تم اختباره حياً:** يسحب بيانات حية قراءة فقط من `https://invist.m2y.net/api/...` (`egx30`, `radar_scanned`).
-   - `brands/engineering/` — براند المشاريع الهندسية (`sources/` جاهز لملفات PDF/مخططات/صور/نصوص).
-   - `brands/education/` — براند المشاريع التعليمية (`sources/` جاهز للدروس والشرائح).
-5. **محرك النماذج المحلية (`LMStudio` على `localhost:1235` + `core/vram_baton.py`):**
-   - تم اختبار النماذج الفعلية على كارت المالك:
-     - **`gpt-oss-20b`** (`--gpu 0.45 --context-length 8192`): **`14.5 tok/s`**، عامية مصرية طبيعية وممتازة، يستهلك `5.45 GB VRAM` فقط! (**المعتمد افتراضياً**).
-     - **`qwen2.5-7b-instruct`**: سريع (`46.9 tok/s`) لكن عاميته المصرية ضعيفة → للـ JSON والتصنيف السريع فقط.
-     - **`glm-4.7-flash`**: موجود على القرص (`19 GB`) لكن يحتاج تحديث `llama.cpp` runtime داخل LMStudio (~100 MB) ليحل خطأ `unknown model architecture: 'glm4moelite'`.
-     - **`text-embedding-nomic-embed-text-v1.5`**: على CPU فقط (`0 VRAM`) للبحث في ملفات PDF الهندسية والتعليمية.
-   - `core/vram_baton.py` مجرّب: يفرّغ الـ LLM عبر `lms unload --all` ويعيد الكارت إلى `105 MiB` مستخدم (`7,696 MiB` فاضية) قبل تشغيل Habibi-TTS.
+## 1. اقرأ أولاً (إلزامي في أول رد)
+1. `Agent.md` — هويتك كشريك وCEO + **قاعدة اقتصاديات المنظومة** (Antigravity وحده مدفوع → فوّض الكود الكبير للمبرمج السحابي المجاني **أوبرا**، واستغل اللابتوب المحلي المجاني لأقصى حد في إنتاج الفيديوهات!).
+2. `docs/01-الدستور.md` — الدستور المعماري الكامل.
+3. `docs/02-الخطة-العامة-والتفصيلية.md` — الخطة العامة والتفصيلية (Waves 1–5).
 
 ---
 
-## 3. ما يريده المالك الآن بالضبط (خطة العمل المرتبة — Waves)
+## 2. ما تم إنجازه والتحقق منه عملياً بالكامل (Waves 1–4 ✅)
 
-المالك طلب بوضوح:
-1. **واجهة رسومية محلية كاملة** (شبيهة بـ CapCut على `http://localhost:4000`) تسهل العمل اليومي بدون أوامر CLI.
-2. **إنتاج الإعلانات (9:16) + المادة العلمية والشروحات (16:9) + البودكاست** لكل المشاريع (`invist_egx` + `engineering` + `education`).
-3. **أقصى حماية لباقة الإنترنت** (الاستفادة من `node_modules` و`.venv-gpu` والـ cache المحلي دائماً).
-
-### خارطة الـ Waves المقترحة لتبدأ بها فوراً مع المالك:
-- **Wave 1 — إطلاق الواجهة الرسومية المستقلة (`studio-ui/` على `localhost:4000`) + دعم `16:9`:**
-  - بناء التطبيق المحلي المستقل (Next.js أو Vite/React + FastAPI backend على Python يربط `VRAMBaton` + `BrandRegistry` + `Habibi-TTS` + `Remotion`) مع إعادة استخدام مكونات `studio-ui/_extracted_reference/ad-editor/` فوراً!
-  - شريط علوي لاختيار **البراند** (`دليل الاستثمار` | `الهندسة` | `التعليم`) + اختيار **المقاس** (`9:16 ريلز` | `16:9 شرح علمي` | `1:1 منشور`) + مؤشر حي لاستهلاك **VRAM** وحالة `VRAM Baton`.
-  - إضافة قوالب أفقية **`16:9` (`1920×1080`)** في `remotion-engine/src/Root.tsx` (`LectureVideo16x9`, `EngineeringExplain16x9`, `WhiteboardLesson16x9`) باستخدام الـ 25 مؤثراً الموجودين بالفعل!
-  - زر واحد **"إنتاج تلقائي كامل"** يمرّ عبر `VRAM Baton`: سكريبت بـ `gpt-oss-20b` → معاينة وتعديل المالك في الواجهة → تفريغ VRAM → صوت مصري بـ `Habibi-TTS CUDA` → ريندر MP4 بـ `Remotion` → معاينة وتحميل.
-- **Wave 2 — محرك المادة العلمية (PDF / مخططات / شرائح / RAG محلي):**
-  - استخراج نصوص وصور ورسوم من PDF وPowerPoint ومجلدات الصور لبراندَي `engineering` و`education`.
-  - فهرسة محلية بـ `nomic-embed-text-v1.5` (CPU فقط، `0 VRAM`) لتحويل محاضرة أو ملف هندسي طويل إلى سلسلة حلقات 16:9 + كبسولات ريلز 9:16 تلقائياً.
-- **Wave 3 — أتمتة خط الإنتاج وباقات النشر (Batch Production + Social Kits):**
-  - توليد غلاف (Thumbnail) + وصف + هاشتاجات + ترجمة متزامنة (SRT/TikTok captions) + طابور ريندر ليلي متعدد الفيديوهات.
+1. **البنية الموحّدة المونوريبو (`Unified Bun Monorepo`):**
+   - `package.json` واحد في الجذر (`workspaces: ["studio-ui", "remotion-engine"]`) + `bun.lock` واحد + مخزن `node_modules` واحد (`809 MB`) مع الحفاظ على `node_modules/.remotion/chrome-headless-shell` أوفلاين (صفر إعادة تحميل لـ Chromium!).
+   - أوامر الجذر الموحّدة: `bun run check:all` · `bun run build` · `bun run dev` · `./ContentStudio [start|stop|restart]` + أيقونة تطبيق مثبتة على سطح المكتب (`~/Desktop/ContentStudio.desktop`).
+   - `.venv-gpu` (`7.9 GB`): Python 3.12 + `torch 2.8.0+cu128` + `CUDA: True` + `habibi_tts` + `edge_tts` + `fastapi` + `uvicorn` + `pypdf` + `playwright` (مربوط بـ `chrome-headless-shell` المحلي).
+2. **Wave 1 ✅ (الواجهة + `16:9` + `VRAM Baton`):**
+   - خلفية `backend/server.py` (`FastAPI :4001`) + واجهة `studio-ui/` (`Next.js :4000`, داكن RTL بألوان `emerald/teal/amber/rose`).
+   - 12 تركيبة Remotion (`9:16` + `16:9`: `LectureVideo16x9`, `EngineeringExplain16x9`, `WhiteboardLesson16x9` + `1:1`: `SquarePost1x1`).
+3. **Wave 2 ✅ (قارئ المشاريع + التصوير الحي + اختيار رسومي 100%):**
+   - `core/harvester/` (`sources.py`, `discovery.py`, `scanner.py`, `pdf_reader.py`, `rag_index.py`, `story_miner.py`) + `core/capture/live_capture.py` (تعميم Screen-Studio Walkthrough مع حارس SSRF وربط Chrome المحلي).
+   - `SourcePickerDialog.tsx` — ربط أي مشروع بالماوس والأزرار فقط (بلا كتابة مسارات).
+   - مشروعا شركة M2Y مسجّلان بالفعل محلياً في `config/project_sources.local.json` (مستبعد من Git):
+     - `glm_investment` (`/media/meme/linux_data/my_app/GLMinvestment` · `https://invest.m2y.net`)
+     - `m2y_education` (`/media/meme/linux_data/my_app/M2Y-Education-Workspace/M2Y-Education-Platform` · `http://localhost:3000`)
+4. **Wave 3 ✅ (القفزة التجارية):**
+   - `core/audio/mastering.py` (`FFmpeg silenceremove` + `loudnorm -14 LUFS` + `Auto-Ducking sidechaincompress`).
+   - `core/audio/captions.py` + `KaraokeCaptions.tsx` + `subtitles.srt`.
+   - `core/media/broll_fetcher.py` + `ScreenStudioFrame.tsx` + 3 قوالب تجارية في `CommercialPresets.tsx`.
+5. **Wave 4 ✅ (مدير التسويق الحي + `HyperFrames` + `Style-Reference` + استنساخ الصوت — تنفيذ أوبرا + إصلاحات CEO):**
+   - `hyperframes@0.10.79` (Apache 2.0) مثبّت في الجذر الموحّد + `core/render/hyperframes_runner.py` (مُختبر بريندر MP4 حقيقي أوفلاين في `10s` بـ `window.__timelines.main`).
+   - مجلدات الوسائط الموحّدة في `media/`: `style-reference/`, `voices/` (بها `default_egy.mp3`), `music/`, `raw-video/`, `export/`.
+   - `core/connectors/m2y_education.py` (يقرأ الشهادات الـ 7 + المحاكيات + 70 درساً + يمنع أي وعد AI) و`core/connectors/glm_investment.py` (يقرأ `invest.m2y.net` + `worklog.md` + يمنع إشعارات ضرب الستوب).
+   - `core/marketing/` (`campaign_planner.py`, `batch_runner.py`, `thumbnail_gen.py`, `publish_kit.py`) + تبويب **`مدير التسويق`** الرئيسي في `studio-ui/`.
+   - **إصلاحات حرجة تمت في `8a623bf`:**
+     - تقليص `Fact Pack` لـ `invist_egx` من `60,761` → `1,216` حرفاً (حل خطأ LMStudio HTTP 400).
+     - جعل `Habibi-TTS CUDA` (`habibi_clone`) هو المحرك الافتراضي بدلاً من `Edge-TTS` مع fallback تلقائي عند انقطاع `Edge-TTS`.
 
 ---
 
-## 4. أول رسالة يقترح المالك نسخها عند فتح المشروع الجديد
-*(يمكن للمالك لصق هذا السطر عند فتح `ContentStudio` في نافذة Antigravity الجديدة):*
+## 3. المشكلة الحية التي اكتشفناها الآن — وهي أولوية **Wave 5** الفورية (لمبرمجنا السحابي **أوبرا**):
 
-> اقرأ `Agent.md` و`HANDOFF_START_HERE.md` في جذر `ContentStudio` بالكامل، ثم أكد لي جاهزيتك كـ CEO للمشروع المستقل ولخص في 5 أسطر خطة **Wave 1** لإطلاق الواجهة الرسومية الكاملة (`localhost:4000`) + مقاس `16:9` + `VRAM Baton` لنبدأ التنفيذ فوراً.
+عند تجربة تشغيل الإنتاج الفعلي على اللابتوب ظهرت **مشكلة تجربة مستخدم وسرعة حقيقية** يجب حلها جذرياً على اللابتوب المجاني:
+1. **الشاشة الصامتة / عدم وجود كونسول حي:**
+   - عند استدعاء `gpt-oss-20b` (`12.1 GB` hybrid مع `stream: False`)، يفكر النموذج 2–3 دقائق في صمت دون إرسال حرف واحد للواجهة، فيبدو للمالك أن النظام مهنّج!
+2. **عنق زجاجة سرعة الـ LLM المحلي:**
+   - نحتاج **Streaming حي (`stream: True`)** من LMStudio مباشرة إلى **كونسول حي داخل الواجهة (`Live Console Drawer`)** يعرض: التوكنات وهي تُكتب لحظياً + سرعة `tok/s` + استهلاك `GPU %` + فريمات الريندر + **زر إيقاف فوري (`Force Kill + lms unload --all`)**!
+   - نحتاج **مبدّل سرعة النموذج بالضغط** داخل الواجهة:
+     - ⚡ **سريع جداً (`qwen2.5-7b-instruct` — `46.9 tok/s`, 5 ثوانٍ)** أو **حتمي فوري (`0s`, بدون LLM)** للانطلاق السريع.
+     - 🧠 **جودة عامية أعلى (`gpt-oss-20b` — مع Streaming حي و`reasoning_effort: low`)**.
+     - *(مع دعم `glm-4.7-flash` بمجرد تحديث runtime في LMStudio)*.
+3. **رفع جودة قوالب `HyperFrames` التجارية بالاعتماد على `Style-Reference`:**
+   - تطوير `core/render/hyperframes_runner.py` لقوالب HTML/GSAP تجارية مبهرة (حركات Kinetic Typography، شاشات Screen-Studio بظل وزوم، ومزامنة ضربات الموسيقى بـ `hyperframes beats` + قياس الريلز المرجعية بـ `hyperframes measure`) بحيث يخرج اللابتوب المجاني إعلانات بمستوى الوكالات فعلاً!
+
+---
+
+## 4. أول رسالة جاهزة لبدء المحادثة الجديدة
+*(انسخها في الشات الجديد):*
+
+> اقرأ `Agent.md` و`HANDOFF_START_HERE.md` و`docs/01-الدستور.md` و`docs/02-الخطة-العامة-والتفصيلية.md`، ثم أكد لي جاهزيتك كشريكي وCEO (بأقل استهلاك توكنز)، واكتب لي فوراً **برومبت Wave 5 الكامل لمبرمجنا السحابي أوبرا** لحل: (1) الكونسول الحي + Streaming حقيقي + زر إيقاف فوري، (2) مبدّل سرعة النماذج المحلية على اللابتوب (`سريع 5 ثوانٍ` / `جودة عالية Streaming` / `حتمي فوري`)، (3) رفع جودة قوالب `HyperFrames` التجارية مع `Style-Reference` و`beats`.
