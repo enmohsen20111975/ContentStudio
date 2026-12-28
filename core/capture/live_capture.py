@@ -154,9 +154,10 @@ class LiveCaptureDriver:
 
     def goto(self, path: str, wait_ms: int = DEFAULT_GOTO_WAIT_MS) -> None:
         try:
-            self._page.goto(f"{self._base}{path}", wait_until="networkidle",
+            # domcontentloaded بدل networkidle — لأن المواقع الحية (SSE/Polling مثل invist.m2y.net) لا تهدأ أبداً
+            self._page.goto(f"{self._base}{path}", wait_until="domcontentloaded",
                             timeout=GOTO_TIMEOUT_MS)
-            self._page.wait_for_timeout(int(wait_ms))
+            self._page.wait_for_timeout(max(int(wait_ms), 2500))
         except Exception as exc:  # noqa: BLE001
             raise LiveCaptureError(
                 f"تعذر فتح «{self._base}{path}» — التطبيق الحي غير متاح؟ ({exc})") from exc
