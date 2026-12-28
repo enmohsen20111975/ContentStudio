@@ -23,7 +23,11 @@ from core.harvester import sources  # noqa: E402
 
 
 def _find_gui_chrome() -> str | None:
-    for name in ("google-chrome", "chromium", "chromium-browser", "brave-browser"):
+    for name in (
+        "google-chrome", "google-chrome-stable", "chromium", "chromium-browser",
+        "brave-browser", "brave-origin", "brave-origin-stable",
+        "microsoft-edge", "microsoft-edge-stable",
+    ):
         found = shutil.which(name)
         if found:
             return found
