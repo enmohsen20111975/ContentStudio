@@ -119,13 +119,20 @@ def _find_local_chrome_executable() -> Optional[str]:
     return None
 
 
+def session_path_for(source_id: str) -> Path:
+    """مسار جلسة المتصفح المحلية المستبعدة من Git (`storage_state`) لمصدر مسجّل."""
+    safe = "".join(c if c.isalnum() or c in ("-", "_") else "_" for c in str(source_id or "")).strip("_")
+    return ROOT / "config" / "capture_sessions" / f"{safe}.local.json"
+
+
 class LiveCaptureDriver:
     """سائق Playwright بعقد سائق `record_platform_walkthrough` حرفياً
     (goto/screenshot/element_center/click/scroll/wait/close/viewport) — لكن بمقاسات
     محاذاة الفيديو (1920×1080 / 1080×1920) ودعم تسجيل فيديو الشاشة اختياري."""
 
     def __init__(self, base_url: str, viewport_name: str,
-                 record_video_dir: Optional[Path] = None, headless: bool = True):
+                 record_video_dir: Optional[Path] = None, headless: bool = True,
+                 source_id: str = ""):
         _require_playwright()
         from playwright.sync_api import sync_playwright  # noqa: PLC0415
         vp = validate_viewport(viewport_name)
@@ -141,15 +148,19 @@ class LiveCaptureDriver:
         if local_chrome:
             launch_kwargs["executable_path"] = local_chrome
         self._browser = self._pw.chromium.launch(**launch_kwargs)
+        ctx_kwargs: Dict[str, Any] = {
+            "viewport": self.viewport,
+            "device_scale_factor": vp["scale"],
+        }
+        if source_id:
+            sess = session_path_for(source_id)
+            if sess.is_file():
+                ctx_kwargs["storage_state"] = str(sess)
         if record_video_dir is not None:
             record_video_dir.mkdir(parents=True, exist_ok=True)
-            self._context = self._browser.new_context(
-                viewport=self.viewport, device_scale_factor=vp["scale"],
-                record_video_dir=str(record_video_dir),
-                record_video_size={"width": vp["width"], "height": vp["height"]})
-        else:
-            self._context = self._browser.new_context(
-                viewport=self.viewport, device_scale_factor=vp["scale"])
+            ctx_kwargs["record_video_dir"] = str(record_video_dir)
+            ctx_kwargs["record_video_size"] = {"width": vp["width"], "height": vp["height"]}
+        self._context = self._browser.new_context(**ctx_kwargs)
         self._page = self._context.new_page()
 
     def goto(self, path: str, wait_ms: int = DEFAULT_GOTO_WAIT_MS) -> None:
@@ -158,6 +169,16 @@ class LiveCaptureDriver:
             self._page.goto(f"{self._base}{path}", wait_until="domcontentloaded",
                             timeout=GOTO_TIMEOUT_MS)
             self._page.wait_for_timeout(max(int(wait_ms), 2500))
+            # إغلاق نوافذ الترحيب الأولى تلقائياً إن ظهرت دون التأثير على الصفحة
+            for label in ("تخطي", "ابدأ"):
+                try:
+                    btn = self._page.locator(f'button:has-text("{label}")').first
+                    if btn.is_visible(timeout=400):
+                        btn.click(timeout=1000)
+                        self._page.wait_for_timeout(1200)
+                        break
+                except Exception:  # noqa: BLE001
+                    pass
         except Exception as exc:  # noqa: BLE001
             raise LiveCaptureError(
                 f"تعذر فتح «{self._base}{path}» — التطبيق الحي غير متاح؟ ({exc})") from exc
@@ -250,7 +271,7 @@ def run_screenshots(source: Dict[str, Any], routes: List[str], viewport_name: st
     resolved: List[tuple[str, str]] = []
     for route in routes:
         resolved.append((route, resolve_route_url(source, route)))
-    driver = LiveCaptureDriver(origin, viewport_name)
+    driver = LiveCaptureDriver(origin, viewport_name, source_id=str(source.get("id") or ""))
     files: List[Dict[str, Any]] = []
     try:
         for i, (route, url) in enumerate(resolved):
@@ -293,7 +314,8 @@ def run_walkthrough_capture(source: Dict[str, Any], steps: List[Dict[str, Any]],
     validate_recipe(recipe)  # فشل صريح قبل أي تشغيل (Rule 27)
 
     video_dir = pdir / "recording_tmp" if record_video else None
-    driver = LiveCaptureDriver(origin, viewport_name, record_video_dir=video_dir)
+    driver = LiveCaptureDriver(origin, viewport_name, record_video_dir=video_dir,
+                               source_id=str(source.get("id") or ""))
     manifest: Dict[str, Any]
     webm: Optional[Path] = None
     try:

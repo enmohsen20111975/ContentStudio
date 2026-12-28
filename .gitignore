@@ -26,3 +26,4 @@ studio-ui/tsconfig.tsbuildinfo
 .env.local
 config/project_sources.local.json
 config/voice_personas.local.json
+config/capture_sessions/*.local.json
