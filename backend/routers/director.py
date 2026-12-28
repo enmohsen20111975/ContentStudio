@@ -62,6 +62,9 @@ class DirectorStartRequest(BaseModel):
     style_ref: str = ""
     pause_after_script: bool = False        # التوجل الصغير — وقفة مراجعة
     topic_hint: str = ""
+    # Wave 7.5 — الستايل البصري: auto (تدوير بلا تكرار) أو أحد الستايلات الأربعة
+    visual_style: Literal["auto", "viral_photo_clean", "editorial_infographic",
+                          "browser_spotlight", "agency_kinetic"] = "auto"
 
 
 class ApproveRequest(BaseModel):
@@ -156,6 +159,19 @@ def _continue_production(pkg: Dict[str, Any], job: Any) -> Dict[str, Any]:
     scenes = [dict(sc) for sc in pkg.get("scenes", [])]
     topic = str(pkg.get("title_ar") or pkg.get("winning_hook") or "فيديو متقن")
 
+    # Wave 7.5 — الستايل البصري: طلب صريح من المالك أو تدوير ذكي بلا تكرار
+    # آخر ستايل لنفس البراند في marketing_memory.json + مصادر صادقة لكل براند
+    from core.render.styles import style_label_ar  # noqa: PLC0415
+
+    requested_style = str(opts.get("visual_style_requested")
+                          or pkg.get("visual_style_requested") or "auto")
+    resolved_style = egypt_calendar.pick_next_visual_style(
+        brand, str(pkg.get("column") or ""), requested_style)
+    job.emit("style",
+             f"الستايل البصري المختار: {style_label_ar(resolved_style)}"
+             f" — {'طلب صريح من المالك' if requested_style != 'auto' else 'تدوير تلقائي بلا تكرار آخر ستايل للبراند'}",
+             58)
+
     # اللقطة/الفيديو الحي لمشاهد live_product_demo — Wave 7: تصوير حي تلقائي عند الحاجة
     live_res = ensure_live_demo_asset(brand_id or "", str(pkg.get("column") or ""), job=job)
     live_path = str(live_res.get("path") or "")
@@ -235,6 +251,10 @@ def _continue_production(pkg: Dict[str, Any], job: Any) -> Dict[str, Any]:
             "style_dna": style_dna or {},
             "beats_sec": beats_sec,
             "duration_sec": ares["total_duration_sec"],
+            # Wave 7.5 — الستايل البصري المحلول + المصدر الصادق وعنوان المتصفح
+            "visual_style": resolved_style,
+            "source_label_ar": str(egypt_calendar.BRAND_SOURCE_LABEL.get(brand) or ""),
+            "browser_url": str(egypt_calendar.BRAND_BROWSER_URL.get(brand) or ""),
         }
         hres = hyperframes_runner.render_hyperframes(
             spec, pdir, job_log=lambda m, pct=76: job.emit("rendering", m, pct),
@@ -250,7 +270,7 @@ def _continue_production(pkg: Dict[str, Any], job: Any) -> Dict[str, Any]:
 
     # نسخ تلقائي للفيديو النهائي إلى مجلد الخرج الموحّد media/export/ (HyperFrames ينسخ بالفعل، ننسخ Remotion فقط لمنع التكرار)
     exported_name = ""
-    if render_engine != "hyperframes":
+    if engine != "hyperframes":
         try:
             import shutil as _shutil  # noqa: PLC0415
             src_mp4 = pdir / mp4_name
@@ -283,9 +303,12 @@ def _continue_production(pkg: Dict[str, Any], job: Any) -> Dict[str, Any]:
         "winning_hook": pkg.get("winning_hook"), "persona": pkg.get("persona"),
         "critic_score": (pkg.get("critic_score") or {}).get("score"),
         "run_id": pkg["run_id"],
+        "visual_style": resolved_style,
     })
 
     pkg["status"] = "completed"
+    pkg["visual_style"] = resolved_style
+    pkg["visual_style_label_ar"] = style_label_ar(resolved_style)
     pkg["result"] = {"project_id": project_id, "rel_dir": project["rel_dir"],
                      "mp4_name": mp4_name, "mp4_url": f"/api/outputs/{project['rel_dir']}/{mp4_name}",
                      "audio_url": f"/api/outputs/{project['rel_dir']}/voice_mastered.mp3",
@@ -293,7 +316,9 @@ def _continue_production(pkg: Dict[str, Any], job: Any) -> Dict[str, Any]:
                      "total_duration_sec": ares["total_duration_sec"],
                      "captions_words": ares["captions_words_count"],
                      "mastering_mode": ares["mastering_mode"],
-                     "render": render_info, "thumbnail_note_ar": thumb_note}
+                     "render": render_info, "thumbnail_note_ar": thumb_note,
+                     "visual_style": resolved_style,
+                     "visual_style_label_ar": style_label_ar(resolved_style)}
     save_run_state(pkg)
     job.emit("done", f"الفيديو المتقن جاهز فعلياً — {ares['total_duration_sec']:.1f} ثانية "
              f"بعد درجة ناقد {((pkg.get('critic_score') or {}).get('score') or '—')}/100", 100)
@@ -309,6 +334,7 @@ def _director_start_fn(req: DirectorStartRequest, job: Any) -> Dict[str, Any]:
         "render_engine": req.render_engine, "voice_engine": req.voice_engine,
         "voice_file": req.voice_file, "music_file": req.music_file,
         "style_ref": req.style_ref,
+        "visual_style_requested": req.visual_style,  # Wave 7.5
     }
     pkg["egypt_slot"] = egypt_calendar.recommend_egypt_slot(req.brand, pkg.get("column", ""))
     if req.pause_after_script:

@@ -1,10 +1,36 @@
 # worklog.md — سجل العمل المستمر في ContentStudio
 
-> آخر تحديث: 2026-12-28 — **Wave 7: التصوير الحي التلقائي + نص العينة المرجعية + باقة النشر ZIP للموبايل** — مكتمل ومُتحقَّق منه فعلياً (`check:all` 0 أخطاء + `build` ناجح 4/4 + `53/53` دخاني Wave 7 + رجعي Wave 6 `47/47`) ومدفوع على `main`.
+> آخر تحديث: 2026-12-29 — **Wave 7.5: حزمة الستايلات المصرية الأربعة + منع التكرار البصري الذكي** — مكتمل ومُتحقَّق منه فعلياً (`check:all` 0 أخطاء + `build` ناجح + `60/60` دخاني Wave 7.5 + رجعي Waves 2–7 كله صفر فشل + `hyperframes lint` حقيقي بلا أخطاء) ومدفوع على `main`.
 
 ---
 
-## Wave 7 — التصوير الحي التلقائي قبل الريندر + نص العينة + ZIP الموبايل (هذا التسليم)
+## Wave 7.5 — حزمة الستايلات المصرية الأربعة + منع التكرار البصري (هذا التسليم)
+
+### المخرج 7.5.1 — حزمة الستايلات الأربعة في `core/render/styles/` (SRP — ملف مستقل لكل ستايل)
+- **`core/render/styles/__init__.py` (72 سطراً):** سجل `VISUAL_STYLES` الرسمي (الستايلات الأربعة بتسمية ووصف عربي لكل واحد) + `resolve_style()` نقطة التوجيه الوحيدة (المجهول/الفارغ يسقط إلى `agency_kinetic` بصدق) + `style_label_ar()`.
+- **`core/render/styles/_shared.py` (129 سطراً):** مصدر الحقيقة الوحيد (Rule 28) — `ASPECT_SIZES` + `resolve_style_dna` (نُقلتا من hyperframes_runner وإعادة تصديرهما للتوافق) + `normalize_captions_words` + `prepare_ctx(spec)` السياق الموحّد (timing/captions/beats/audio/brand/`source_label_ar`/`browser_url`) + `wrap_html` هيكل المستند الوحيد المتوافق مع `hyperframes lint/render` + `TIMELINE_CONTRACT_JS` عقد `window.__timelines.main` الحتمي بنسخة واحدة تُحقن في كل الستايلات.
+- **`viral_photo_clean.py` (129 سطراً) — «🖼️ ريل بصري نظيف»:** الصورة/اللقطة ملء الشاشة 100% بلا أي علب أو شارات أو كاريوكي فوقها (صفر `karaoke`/`brand-badge`/`scene-card`)، زوم سينمائي حتمي 1.0→1.08، لقطة 16:9 داخل ريل 9:16 تظهر كاملة `object-fit:contain` مع خلفية مموّهة من نفس الصورة (`blur(30px)` تنفس أعمق)، وعنوان عربي ضخم (سطران كحد أقصى `-webkit-line-clamp:2`) في الثلث العلوي فقط: أبيض نقي `#ffffff` بحدود سوداء سميكة `-webkit-text-stroke` وظل واضح — ومشهد بلا وسائط يظهر بخلفية زمردي داكنة بصدق (Rule 27).
+- **`editorial_infographic.py` (222 سطراً) — «📊 إنفوجرافيك تحليلي»:** خلفية داكنة بخطوط قطرية فخمة `repeating-linear-gradient(135deg)` بظلال زمردي/تيل (صفر أزرق)، ترويسة براند يميناً + تسمية فئة يساراً + خط تقدم كهرماني متوهج يمتد مع الزمن، أيقونات SVG خطية كهرمانية مضمّنة لكل نوع مشهد (hook/pain/proof/quiz/cta)، أرقام مُبرزة بالكهرماني عربي/غربي، بطاقتا مقارنة `pain_contrast`/`vs` (زمردي للصحيح، وردي للخطأ في الوجع وكهرماني في المقارنة)، دعم `scene.image`/`video` بإطار أنيق، وسطر مصدر صادق أسفل الشاشة (`source_label_ar` يمرره الموجّه لكل براند — والغائب اسم البراند فقط).
+- **`browser_spotlight.py` (213 سطراً) — «🌐 متصفح شرح تفاعلي»:** إيقاع خلفيات يتناوب تلقائياً داكن `#0a0f0d` ↔ ورق كريمي `#f4f1ea` ↔ زمردي غني `#064e3b` مع لون نص بأعلى تباين، عنوان بكلمة واحدة مضاءة في مستطيل Pill (زمردي/كهرماني بالتناوب — الكلمة الأطول حتماً)، موك-أب متصفح بشريط عنوان صادق (`browser_url` لكل براند: `invest.m2y.net`/`m2y.net/simulators` — والغائب `localhost` محايد) + `scene.image` أو `<video muted playsinline>` مُزامَن حتمياً + مؤشر سهم كهرماني ينبض بـ `Math.sin` حتمي، وكاريوكي سطر واحد بالكلمة النشطة داخل Pill متزامن مع `captions_words.json` + توقيع براند صغير.
+- **`hyperframes_templates.py` (297 سطراً):** أصبح ستايل `agency_kinetic` عبر `build_kinetic_html(ctx)` من السياق الموحّد (نفس التركيبة الأصلية حرفياً — الكاريوكي الهرموزي والـ Beat Sync سليمان) والعقد الحتمي من `_shared` (بلا نسخة ثانية).
+- **`hyperframes_runner.py` (188 سطراً):** `build_hyperframes_html` نقطة التوجيه الرسمية — `prepare_ctx(spec)` ثم `resolve_style(spec["visual_style"])` والافتراضي `agency_kinetic`، و`composition.json` يسجل `visual_style` فعلاً.
+
+### المخرج 7.5.2 — محرك التدوير الذكي بلا تكرار بصري
+- **`egypt_calendar.py`:** `record_production` يحفظ `visual_style` الآن؛ `last_visual_style_for_brand(brand)` يقرأ ستايل آخر فيديو للبراند؛ **`pick_next_visual_style(brand, column, requested)`**: الطلب الصريح من الأربعة يُعاد كما هو، و«auto» يختار من ترتيب مناسب للعمود (`simulator_ad`/`saas_feature` → متصفح ثم ريل نظيف؛ `school_trap`/`cert_quiz` → إنفوجرافيك ثم وكالة؛ `liquidity_radar` → ريل نظيف ثم إنفوجرافيك) **مع استبعاد ستايل آخر فيديو لنفس البراند من `outputs/marketing_memory.json`** — لا تكرار مرتين متتاليتين أبداً — وخرائط الصدق `BRAND_SOURCE_LABEL`/`BRAND_BROWSER_URL` (glm: رادار السيولة — invest.m2y.net · m2y: بنك محتوى M2Y Education).
+- **`director.py`:** `DirectorStartRequest.visual_style: Literal["auto", الأربعة] = "auto"`، الحل في `_continue_production` (يُبث في الكونسول «الستايل البصري المختار: …» مع سبب الطلب/التدوير) وتمريره للـ spec مع المصدر الصادق وعنوان المتصفح، ويسجل في النتيجة (`visual_style` + `visual_style_label_ar`) والذاكرة التسويقية — **مع إصلاح NameError تراكمي (`render_engine` غير معرّف) كان يُسقط كل إنتاج مكتمل منذ `d7e37b9`**.
+- **`marketing.py` + `batch_runner.py`:** `RunRequest.visual_style` بنفس الـ Literal، `_produce_item` يحل الستايل لكل عنصر (عمود العنصر + ذاكرة البراند) ويبثه ويمرره للـ spec ويشهد في الذاكرة التسويقية بعد الإنتاج الفعلي — فالتدوير يعمل عبر مسار الحملات أيضاً.
+
+### المخرج 7.5.3 — الواجهة: مبدّل الستايلات 100% بالماوس
+- **`CampaignStyleBar.tsx`:** قسم «الستايل البصري (Wave 7.5)» أعلى شريط الحملة: 🎲 تلقائي (بدون تكرار) · 🖼️ ريل بصري نظيف · 📊 إنفوجرافيك تحليلي · 🌐 متصفح شرح تفاعلي · ⚡ وكالة حركي — بألوان الهوية حصراً + `VisualStyleSwitcher` مُتحكَّم به + `VISUAL_STYLE_OPTIONS`/`styleLabelAr` مشتركة.
+- **`use-marketing.ts`:** `visual_style` في `MarketingOptions` (افتراضي auto) فيُمرر تلقائياً في `RunRequest` من الطابور التسلسلي.
+- **`MasterpieceDirectorPanel.tsx`:** المبدّل داخل غرفة الفيديو المتقن + بطاقة النتيجة تعرض «🎨 الستايل الذي اختاره المخرج: …» فعلياً.
+
+### التحقق (تشغيل فعلي)
+- `scripts/test_wave7_5_styles_smoke.py` = **60/60**: توليد أوفلاين 100% للستايلات الأربعة (عقد `window.__timelines.main` + صفر روابط خارجية/CDN + صفر ألوان محرّمة indigo/blue/violet/purple) + علامات كل ستايل الفريدة (contain+bgfill+Ken Burns، قطرية+أيقونات SVG+مصدر صادق، خلفيات متناوبة+Pill+موك-أب بعنوان ممرّر) + محرك التدوير بذاكرة حقيقية مؤقتة (لا تكرار متتالٍ + الطلب الصريح كما هو + الافتراضي حسب العمود) + قبول/رفض 422 لنماذج الطلبات + `write_composition` ينسخ assets فعلاً ويسجل visual_style + **`hyperframes lint` حقيقي بلا أخطاء** على تركيبة browser_spotlight + صفر مسارات منزلية/أسرار وعدم لمس `.venv-gpu`.
+- رجعي كامل: Wave 2 = 17 · Wave 3 = 15 · Wave 4 = 49 · Wave 5 = 41 · Wave 6 = 47 · Wave 7 = **53/53** — صفر فشل (لا شيء انكسر) · `bun run check:all` = **0 أخطاء** · `bun run build` = **نجاح كامل**.
+- ملاحظة صادقة: التجميع في بيئة نظيفة بلا GPU/LMStudio/Habibi — الرندر الفعلي 1080×1920 للستايلات الجديدة على عتاد المالك كما في كل الـ waves السابقة.
+
+## Wave 7 — التصوير الحي التلقائي قبل الريندر + نص العينة + ZIP الموبايل
 
 ### المخرج 7.1 — `ensure_live_demo_asset` + فيديو Walkthrough في Screen-Studio
 - **`core/marketing/live_demo_resolver.py` (جديد، 145 سطراً):** فحص أحدث لقطة/فيديو للبراند في `outputs/<brand>/captures/**` (الكانوني) و`outputs/capture_*` (يُنسَب عبر manifest.brand_id فقط — لا نسبة أعمى)، الحديث (< 6 س) يعاد فوراً `fresh=False`، وإلا تصوير حي أوتوماتيكي عبر `live_capture.run_screenshots` (viewport mobile محاذي للريلز) ببث التقدم `job.emit("capture", ...)`، وغياب `live_url`/فشل الشبكة = `kind="none"` + `warning_ar` صادق بلا كسر الريندر. مربوط في `_continue_production` (يحوّل اللقطة لمشاهد live_product_demo كصورة أو الفيديو لـ `scene["video"]`) وفي `resolve_live_demo_image` (تفويض كامل).

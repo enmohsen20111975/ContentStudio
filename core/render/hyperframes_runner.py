@@ -9,6 +9,11 @@ captions_words.json، صوت mastered مضمّن) داخل مجلد مشروع،
 مع PUPPETEER_EXECUTABLE_PATH/CHROME_PATH = chrome-headless-shell المحلي الموجود
 فعلياً (صفر تحميل متصفح — دستور المادة 4). كل فشل: hyperframes lint + رسالة
 عربية صادقة (Rule 27) — لا MP4 وهمي أبداً.
+
+Wave 7.5 — build_hyperframes_html هي نقطة التوجيه الرسمية لحزمة الستايلات
+المصرية الأربعة (core/render/styles — VISUAL_STYLES): الستايل يُختار من
+spec["visual_style"] والافتراضي agency_kinetic، وكل الستايلات تستهلك السياق
+الموحّد وعقد window.__timelines.main الحتمي من core/render/styles/_shared.py.
 """
 from __future__ import annotations
 
@@ -22,12 +27,9 @@ from typing import Any, Dict, List, Optional
 ROOT = Path(__file__).resolve().parent.parent.parent
 HYPERFRAMES_BIN = ROOT / "node_modules" / ".bin" / "hyperframes"
 
-ASPECT_SIZES = {
-    "9:16": (1080, 1920),
-    "16:9": (1920, 1080),
-    "1:1": (1080, 1080),
-}
-SCENE_ACCENTS = ("emerald", "teal", "amber", "rose")  # هوية الاستوديو حصراً
+# Wave 7.5 — مصدر الحقيقة الوحيد للقياسات والـ DNA في core/render/styles/_shared.py
+# (يُعاد تصديرهما هنا للتوافق الخلفي فقط — Rule 28 بلا نسخ ثانية)
+from core.render.styles._shared import ASPECT_SIZES, resolve_style_dna  # noqa: E402, F401
 
 
 def local_chromium_env() -> Dict[str, str]:
@@ -37,81 +39,22 @@ def local_chromium_env() -> Dict[str, str]:
     return _lce()
 
 
-def resolve_style_dna(style_dna: Optional[Dict[str, Any]], aspect: str) -> Dict[str, Any]:
-    """Style DNA آمن: القيم المقاسة أو الافتراضات المحايدة — بلا أرقام وهمية."""
-    dna = dict(style_dna or {})
-    width, height = ASPECT_SIZES.get(aspect, ASPECT_SIZES["9:16"])
-    pacing = str(dna.get("pacing") or "medium")
-    avg_cut = float(dna.get("avg_cut_sec") or (1.2 if pacing == "fast" else 2.4))
-    return {
-        "width": width, "height": height, "aspect": aspect,
-        "pacing": pacing if pacing in ("fast", "medium", "calm") else "medium",
-        "avg_cut_sec": max(0.8, min(avg_cut, 6.0)),
-        "palette": str(dna.get("palette") or "dark-emerald-teal-amber"),
-        "motion_style": str(dna.get("motion_style") or "smooth-parallax"),
-        "source": str(dna.get("source") or "defaults"),
-    }
-
-
 def build_hyperframes_html(spec: Dict[str, Any]) -> str:
     """يبني index.html ذاتي الاكتفاء (أوفلاين 100% — بلا أي CDN خارجي).
 
-    Wave 5 — الطبقة البصرية في hyperframes_templates.py حصراً (Rule 28):
-      Kinetic Typography + إطار Screen-Studio + كاريوكي هرموزي + Beat Sync
-      + شريط تقدم متوهج + شبكة خلفية — كلها بتوقيت Style DNA وضربات الموسيقى
-      الحقيقية (beats_sec من hyperframes beats)، عبر window.__timelines.main
-      الحتمي المتوافق مع hyperframes render. النص العربي RTL بخط Cairo."""
-    from core.render import hyperframes_templates as tpl  # noqa: PLC0415
+    Wave 7.5 — التوجيه الرسمي لحزمة الستايلات المصرية الأربعة عبر
+    core/render.styles.resolve_style(): الستايل يُختار من spec["visual_style"]
+    والافتراضي agency_kinetic. كل الستايلات تستهلك السياق الموحّد prepare_ctx
+    وعقد window.__timelines.main الحتمي من _shared.py — متوافقة مع hyperframes
+    lint/render، وبتوقيت Style DNA وضربات الموسيقى الحقيقية (beats_sec).
+    النص العربي RTL بخط Cairo المحلي."""
+    from core.render.styles import resolve_style  # noqa: PLC0415
+    from core.render.styles._shared import prepare_ctx  # noqa: PLC0415
 
-    dna = resolve_style_dna(spec.get("style_dna"), str(spec.get("aspect") or "9:16"))
-    scenes: List[Dict[str, Any]] = list(spec.get("scenes") or [])
-    beats: List[float] = [round(float(b), 3) for b in (spec.get("beats_sec") or [])]
-    audio_rel = str(spec.get("audio_rel") or "")
-    brand = str(spec.get("brand_name_ar") or "ContentStudio")
-    cta = str(spec.get("cta_ar") or "")
-    title = str(spec.get("title_ar") or "إعلان")
-    total_sec = spec.get("duration_sec")
-    if not total_sec:
-        total_sec = round(sum(float(s.get("duration_sec") or dna["avg_cut_sec"]) for s in scenes), 2) or 8.0
-
-    delay = 0.0
-    timing: List[Dict[str, Any]] = []
-    sections = []
-    for i, scene in enumerate(scenes):
-        d = float(scene.get("duration_sec") or dna["avg_cut_sec"])
-        sections.append(tpl.build_scene_html(scene, i, SCENE_ACCENTS[i % len(SCENE_ACCENTS)], delay))
-        timing.append({"start": round(delay, 2), "dur": round(d, 2)})
-        delay += d
-
-    norm_captions = tpl.normalize_captions_words(list(spec.get("captions_words") or []))
-    captions_json = json.dumps(norm_captions, ensure_ascii=False)
-    audio_html = (
-        f'<audio id="vo" src="{audio_rel}" data-start="0" data-duration="{float(total_sec):.2f}" preload="auto"></audio>'
-        if audio_rel else ""
-    )
-    w_px, h_px = dna["width"], dna["height"]
-    dna["total_sec"] = float(total_sec)
-    return f'''<!DOCTYPE html>
-<html lang="ar" dir="rtl">
-<head>
-<meta charset="utf-8" />
-<title>{title}</title>
-<style>{tpl.build_stage_css(dna, bool(beats))}
-</style>
-</head>
-<body>
-<div id="main" class="stage" data-composition-id="main" data-width="{w_px}" data-height="{h_px}" data-duration="{float(total_sec):.2f}" data-fps="30">
-  <div class="progress"><i></i></div>
-  <span id="brand-badge" class="brand">{brand}</span>
-  {"".join(sections)}
-  {f'<div id="cta-bar" class="cta">{cta}</div>' if cta else ''}
-  <div class="karaoke" id="karaoke"></div>
-  {audio_html}
-</div>
-<script>{tpl.build_timeline_js(timing, captions_json, beats, float(total_sec))}
-</script>
-</body>
-</html>'''
+    ctx = prepare_ctx(spec)
+    style_key, builder = resolve_style(spec.get("visual_style"))
+    ctx["style"] = style_key
+    return builder(ctx)
 
 
 def _stage_media_asset(scene: Dict[str, Any], key: str, assets_dir: Path) -> None:
@@ -170,6 +113,7 @@ def write_composition(spec: Dict[str, Any], comp_dir: Path) -> Path:
     comp_meta = {
         "engine": "hyperframes-html-gsap",
         "aspect": spec.get("aspect"),
+        "visual_style": str(spec.get("visual_style") or "agency_kinetic"),
         "style_dna_source": resolve_style_dna(spec.get("style_dna"), str(spec.get("aspect") or "9:16"))["source"],
         "scenes_count": len(spec.get("scenes") or []),
         "captions_words": len(spec.get("captions_words") or []),

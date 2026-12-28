@@ -1,8 +1,9 @@
 """core/marketing/egypt_calendar.py — الذاكرة التسويقية + تقويم التوقيت المصري (Wave 6).
 ================================================================================
 (1) الذاكرة التسويقية outputs/marketing_memory.json: كل فيديو متقن يُسجَّل فيه
-    (date, brand, column, topic_key, winning_hook, persona, critic_score, run_id)
-    — ليقرأه الاستراتيجي ويتجنب تكرار نفس السهم/السؤال/المحاكي/الهوك.
+    (date, brand, column, topic_key, winning_hook, persona, critic_score, run_id,
+    visual_style — Wave 7.5) — ليقرأه الاستراتيجي ويتجنب تكرار نفس السهم/السؤال/
+    المحاكي/الهوك، ويحفظ الستايل البصري المستخدم فعلاً لكل فيديو.
 (2) recommend_egypt_slot: أفضل نافذة نشر قادمة بتوقيت القاهرة (Africa/Cairo)
     وأفضل منصات بالترتيب لكل عمود — وفق التقويم المصري المعتمد في مهمة Wave 6
     (سياسة توقيت مصرية معلنة — ليست إحصائيات مُختلقة، Rule 27).
@@ -57,6 +58,36 @@ WEEKDAY_AR = {0: "الاثنين", 1: "الثلاثاء", 2: "الأربعاء",
               4: "الجمعة", 5: "السبت", 6: "الأحد"}
 
 
+# ── Wave 7.5 — تدوير الستايلات البصرية + مصادر صادقة لكل براند (Rule 27) ─────
+
+# ترتيب مناسب لكل عمود — يُستخدم في وضع auto مع استبعاد ستايل آخر فيديو لنفس البراند
+COLUMN_STYLE_PREF: Dict[str, List[str]] = {
+    "simulator_ad": ["browser_spotlight", "viral_photo_clean",
+                     "editorial_infographic", "agency_kinetic"],
+    "saas_feature": ["browser_spotlight", "viral_photo_clean",
+                     "editorial_infographic", "agency_kinetic"],
+    "school_trap": ["editorial_infographic", "agency_kinetic",
+                    "viral_photo_clean", "browser_spotlight"],
+    "cert_quiz": ["editorial_infographic", "agency_kinetic",
+                  "browser_spotlight", "viral_photo_clean"],
+    "liquidity_radar": ["viral_photo_clean", "editorial_infographic",
+                        "browser_spotlight", "agency_kinetic"],
+}
+DEFAULT_STYLE_ORDER = ["agency_kinetic", "viral_photo_clean",
+                       "editorial_infographic", "browser_spotlight"]
+
+# خرائط الصدق لكل براند — سطر المصدر في الستايل التحليلي وعنوان المتصفح في
+# ستايل الشرح التفاعلي — والغائب يُعرض باسم البراند فقط (بلا مصادر مختلقة)
+BRAND_SOURCE_LABEL = {
+    "glm": "من رادار السيولة الحي — invest.m2y.net",
+    "m2y": "من بنك محتوى M2Y Education — m2y.net",
+}
+BRAND_BROWSER_URL = {
+    "glm": "invest.m2y.net",
+    "m2y": "m2y.net/simulators",
+}
+
+
 # ── الذاكرة التسويقية ───────────────────────────────────────────────────────
 
 def _read_memory() -> List[Dict[str, Any]]:
@@ -81,6 +112,8 @@ def record_production(entry: Dict[str, Any]) -> Dict[str, Any]:
         "persona": str(entry.get("persona") or ""),
         "critic_score": entry.get("critic_score"),
         "run_id": str(entry.get("run_id") or ""),
+        # Wave 7.5 — الستايل البصري المستخدم فعلاً (أساس منع التكرار البصري)
+        "visual_style": str(entry.get("visual_style") or ""),
         "recorded_at_iso": datetime.now(CAIRO).isoformat(),
     }
     memory.append(record)
@@ -108,6 +141,38 @@ def is_topic_recent(topic_key: str, brand: Optional[str] = None, days: int = 7) 
         if str(m.get("date") or "") >= cutoff:
             return True
     return False
+
+
+# ── Wave 7.5 — محرك التدوير الذكي للستايلات البصرية ─────────────────────────
+
+def last_visual_style_for_brand(brand: str) -> str:
+    """ستايل آخر فيديو لنفس البراند من الذاكرة — والغائب سلسلة فارغة بصدق."""
+    for m in reversed(_read_memory()):
+        if m.get("brand") == str(brand) and str(m.get("visual_style") or ""):
+            return str(m["visual_style"])
+    return ""
+
+
+def pick_next_visual_style(brand: str, column: str = "", requested: str = "auto") -> str:
+    """اختيار الستايل البصري للفيديو القادم — منع التكرار البصري الذكي (Wave 7.5).
+
+    - طلب المستخدم ستايل محدداً من الأربعة ← يُعاد كما هو حرفياً (قرار المالك).
+    - «auto» (الافتراضي) ← يختار من ترتيب مناسب لعمود المحتوى (COLUMN_STYLE_PREF)
+      **مع استبعاد ستايل آخر فيديو لنفس البراند في marketing_memory.json** —
+      لا يتكرر نفس الستايل مرتين متتاليتين أبداً؛ وإن استُخدمت الأربعة كلها
+      تعيد أول الترتيب (بلا طريق مسدود).
+    - قيمة مجهولة ← تعامل كـ auto بصدق (بلا انهيار)."""
+    from core.render.styles import VISUAL_STYLES  # noqa: PLC0415 — استيراد مؤجل
+
+    req = str(requested or "auto").strip()
+    if req != "auto" and req in VISUAL_STYLES:
+        return req
+    order = list(COLUMN_STYLE_PREF.get(str(column or ""), DEFAULT_STYLE_ORDER))
+    last = last_visual_style_for_brand(brand)
+    for s in order:
+        if s != last:
+            return s
+    return order[0]
 
 
 # ── تقويم التوقيت المصري ────────────────────────────────────────────────────

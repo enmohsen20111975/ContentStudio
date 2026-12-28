@@ -17,8 +17,9 @@ import { Award, CheckCheck, Mic, Pause, Play, Trophy } from 'lucide-react';
 import { toast } from 'sonner';
 import { trackJob, type JobEvent } from '@/lib/use-studio-pipeline';
 import type { LiveConsoleController } from '@/lib/use-live-console';
-import type { MarketingController } from '@/lib/use-marketing';
+import type { MarketingController, VisualStyleId } from '@/lib/use-marketing';
 import { cn } from '@/lib/utils';
+import { VisualStyleSwitcher, styleLabelAr } from './CampaignStyleBar';
 
 const BACKEND = '/api/backend';
 
@@ -28,8 +29,10 @@ interface DirectorPackage {
   persona_label_ar?: string; brief?: string; hooks_5?: string[]; winning_hook?: string;
   scenes?: DirectorScene[]; critic_score?: { score?: number | null; passed?: boolean | null; note_ar?: string };
   egypt_slot?: { label_ar?: string; platforms?: string[]; day_ar?: string };
+  visual_style?: string; visual_style_label_ar?: string;
   result?: { mp4_url?: string; total_duration_sec?: number; captions_words?: number;
-             srt_url?: string; mastering_mode?: string; render?: { engine?: string } };
+             srt_url?: string; mastering_mode?: string; render?: { engine?: string };
+             visual_style?: string; visual_style_label_ar?: string };
   warnings?: string[];
 }
 
@@ -59,6 +62,7 @@ export function MasterpieceDirectorPanel({ c, consoleCtl }: {
   const [llmMode, setLlmMode] = useState<'quality' | 'fast' | 'deterministic'>('quality');
   const [pauseAfterScript, setPauseAfterScript] = useState(false);
   const [voiceEngine, setVoiceEngine] = useState<'habibi_clone' | 'edge_tts'>('habibi_clone');
+  const [visualStyle, setVisualStyle] = useState<VisualStyleId>('auto');
   const [busy, setBusy] = useState(false);
   const [awaiting, setAwaiting] = useState<DirectorPackage | null>(null);
   const [selectedHook, setSelectedHook] = useState<number>(0);
@@ -129,6 +133,7 @@ export function MasterpieceDirectorPanel({ c, consoleCtl }: {
         body: JSON.stringify({
           brand, llm_mode: llmMode, pause_after_script: pauseAfterScript,
           render_engine: 'hyperframes', voice_engine: voiceEngine,
+          visual_style: visualStyle,
           voice_file: voiceMap[brand === 'glm' ? 'ibn_el_balad' : 'ostaz_shater'] || '',
         }),
       });
@@ -138,7 +143,7 @@ export function MasterpieceDirectorPanel({ c, consoleCtl }: {
         : 'وضع الوكالة بدأ — فيديو متقن واحد بجودة كاملة، تابعه حياً في الكونسول');
       finishJob(startRes.job_id);
     } catch (e) { setBusy(false); toast.error((e as Error).message); }
-  }, [brand, llmMode, pauseAfterScript, voiceEngine, voiceMap, consoleCtl, finishJob]);
+  }, [brand, llmMode, pauseAfterScript, voiceEngine, visualStyle, voiceMap, consoleCtl, finishJob]);
 
   const approve = useCallback(async () => {
     if (!awaiting?.run_id) return;
@@ -218,6 +223,8 @@ export function MasterpieceDirectorPanel({ c, consoleCtl }: {
 
   const score = awaiting?.critic_score?.score ?? result?.critic_score?.score;
   const activeKit = kit[platformTab] || {};
+  const chosenStyleLabel = result?.visual_style_label_ar
+    || (result?.visual_style ? styleLabelAr(result.visual_style) : '');
 
   return (
     <div className="space-y-3" dir="rtl">
@@ -264,6 +271,7 @@ export function MasterpieceDirectorPanel({ c, consoleCtl }: {
             </div>
           </div>
           <div className="space-y-2">
+            <VisualStyleSwitcher value={visualStyle} onChange={setVisualStyle} disabled={busy} />
             {/* التوجل الصغير — وقفة المراجعة */}
             <button type="button" onClick={() => setPauseAfterScript(!pauseAfterScript)}
               className={cn('flex w-full items-center justify-between rounded-lg border px-3 py-2 text-xs font-black transition',
@@ -340,6 +348,11 @@ export function MasterpieceDirectorPanel({ c, consoleCtl }: {
             ⏱️ {result.result.total_duration_sec?.toFixed(1)} ثانية · كلمات الترجمة: {result.result.captions_words} ·
             المعايرة: {result.result.mastering_mode} · المحرك: {result.result.render?.engine}
           </p>
+          {chosenStyleLabel && (
+            <p className="rounded-lg border border-teal-700/60 bg-teal-600/10 px-3 py-2 text-xs font-black text-teal-200">
+              🎨 الستايل الذي اختاره المخرج: {chosenStyleLabel}
+            </p>
+          )}
           {result.egypt_slot?.label_ar && (
             <p className="rounded-lg border border-amber-700/50 bg-amber-600/10 px-3 py-2 text-xs font-black text-amber-200">
               🕐 {result.egypt_slot.label_ar} — المنصات: {(result.egypt_slot.platforms || []).join(' · ')}

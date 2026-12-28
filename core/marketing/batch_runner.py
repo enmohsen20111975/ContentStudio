@@ -25,7 +25,8 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-from core.marketing import campaign_planner, publish_kit, thumbnail_gen
+from core.marketing import campaign_planner, egypt_calendar, publish_kit, thumbnail_gen
+from core.render.styles import style_label_ar
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 CANCEL_FLAGS: Dict[str, bool] = {}
@@ -164,6 +165,15 @@ def _produce_item(item: Dict[str, Any], campaign: Dict[str, Any], options: Dict[
     engine = str(options.get("render_engine") or "remotion")
     voice_engine = str(options.get("voice_engine") or "habibi_clone")
 
+    # Wave 7.5 — الستايل البصري: طلب صريح أو تدوير ذكي بلا تكرار آخر ستايل للبراند
+    requested_style = str(options.get("visual_style") or "auto")
+    resolved_style = egypt_calendar.pick_next_visual_style(
+        brand, str(item.get("column") or ""), requested_style)
+    _log(job, "style",
+         f"الستايل البصري المختار: {style_label_ar(resolved_style)}"
+         f" — {'طلب صريح' if requested_style != 'auto' else 'تدوير تلقائي بلا تكرار'}",
+         base_pct + 6)
+
     # 1) التقاط حي إن توفر live_url مسجّل للبراند — تخطٍّ صادق غيره
     _log(job, "capture", "التقاط حي: فحص المصادر المسجلة للبراند…", base_pct + 2)
     captures: List[str] = []
@@ -277,6 +287,10 @@ def _produce_item(item: Dict[str, Any], campaign: Dict[str, Any], options: Dict[
             "style_dna": style_dna or {},
             "beats_sec": beats_sec,
             "duration_sec": float(project.get("voiceover_duration_sec") or 0) or None,
+            # Wave 7.5 — الستايل المحلول + المصدر الصادق وعنوان المتصفح لكل براند
+            "visual_style": resolved_style,
+            "source_label_ar": str(egypt_calendar.BRAND_SOURCE_LABEL.get(brand) or ""),
+            "browser_url": str(egypt_calendar.BRAND_BROWSER_URL.get(brand) or ""),
         }
         hres = hyperframes_runner.render_hyperframes(spec, pdir,
                                                      job_log=lambda m, pct=base_pct + 58: _log(job, "rendering", m, pct),
@@ -304,6 +318,13 @@ def _produce_item(item: Dict[str, Any], campaign: Dict[str, Any], options: Dict[
         item, {"narration_script": project.get("narration_script"), "title": project.get("title")},
         glm_fact_pack_available=_fact_pack_available_for(brand))
     publish_kit.save_publish_kit(pdir, kit)
+    # Wave 7.5 — تسجيل الستايل المستخدم فعلاً في الذاكرة التسويقية (منع التكرار
+    # البصري يعمل عبر مسار الحملات أيضاً — لا المدير فقط)
+    egypt_calendar.record_production({
+        "brand": brand, "column": str(item.get("column") or ""),
+        "topic_key": str(item.get("id") or ""), "winning_hook": topic,
+        "run_id": project_id, "visual_style": resolved_style,
+    })
     return {
         "project_id": project_id,
         "rel_dir": project.get("rel_dir"),
@@ -311,6 +332,8 @@ def _produce_item(item: Dict[str, Any], campaign: Dict[str, Any], options: Dict[
         "thumbnail_url": f"/api/outputs/{project.get('rel_dir')}/{thumb['file']}",
         "srt_url": project.get("srt_url"),
         "engine": project.get("render_engine"),
+        "visual_style": resolved_style,
+        "visual_style_label_ar": style_label_ar(resolved_style),
         "warnings": script.get("warnings", []),
     }
 

@@ -61,6 +61,8 @@ async function jfetch<T>(url: string, init?: RequestInit): Promise<T> {
   return body as T;
 }
 
+export type VisualStyleId = 'auto' | 'viral_photo_clean' | 'editorial_infographic' | 'browser_spotlight' | 'agency_kinetic';
+
 export interface MarketingOptions {
   render_engine: 'remotion' | 'hyperframes';
   voice_engine: 'habibi_clone' | 'edge_tts';
@@ -68,6 +70,7 @@ export interface MarketingOptions {
   voice_file: string;
   music_file: string;
   llm_mode: 'fast' | 'quality' | 'deterministic'; // Wave 5 — مبدّل سرعة العقل
+  visual_style: VisualStyleId; // Wave 7.5 — الستايل البصري (تدوير بلا تكرار أو ستايل محدد)
 }
 
 export function useMarketing() {
@@ -82,7 +85,7 @@ export function useMarketing() {
   const [options, setOptions] = useState<MarketingOptions>({
     render_engine: 'remotion', voice_engine: 'habibi_clone',
     style_ref: '', voice_file: 'default_egy.mp3', music_file: '',
-    llm_mode: 'fast',
+    llm_mode: 'fast', visual_style: 'auto',
   });
 
   const refreshOverview = useCallback(async () => {

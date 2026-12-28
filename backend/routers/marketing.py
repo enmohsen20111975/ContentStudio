@@ -53,6 +53,9 @@ class RunRequest(BaseModel):
     voice_engine: str = "habibi_clone"       # habibi_clone | edge_tts (فشل Edge → Habibi تلقائياً)
     music_file: Optional[str] = None         # اسم ملف في media/music (مزامنة الضربات)
     llm_mode: Literal["fast", "quality", "deterministic"] = "fast"  # مبدّل السرعة (Wave 5)
+    # Wave 7.5 — الستايل البصري: auto (تدوير بلا تكرار) أو أحد الستايلات الأربعة
+    visual_style: Literal["auto", "viral_photo_clean", "editorial_infographic",
+                          "browser_spotlight", "agency_kinetic"] = "auto"
 
 
 class ItemPatch(BaseModel):

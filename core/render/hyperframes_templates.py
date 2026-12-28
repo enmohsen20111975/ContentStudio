@@ -14,11 +14,19 @@
 
 أوفلاين 100%: بلا أي CDN أو روابط خارجية — كل الحركة JS داخلي حتمي عبر
 `window.__timelines.main` (pause/duration/time/seek) المتوافق مع hyperframes render.
+
+Wave 7.5 — هذا القالب هو ستايل «agency_kinetic» الأول من حزمة الستايلات المصرية
+الأربعة الرسمية (core/render/styles/__init__.py — VISUAL_STYLES): التوجيه الرسمي
+يحدث في hyperframes_runner.build_hyperframes_html عبر resolve_style()، والتوقيت
+والعقد الحتمي موحّدان في core/render/styles/_shared.py (Rule 28 — بلا نسخ ثانية).
 """
 from __future__ import annotations
 
 import json
 from typing import Any, Dict, List, Sequence
+
+from core.render.styles._shared import (  # noqa: F401 — إعادة تصدير التوافق
+    TIMELINE_CONTRACT_JS, normalize_captions_words, wrap_html)
 
 ACCENTS = ("emerald", "teal", "amber", "rose")  # هوية الاستوديو حصراً
 
@@ -253,28 +261,7 @@ def build_timeline_js(scenes: Sequence[Dict[str, Any]], words_json: str,
       var cp = easeOutCubic((now - (last.start || 0)) / 0.5);
       ctaBar.style.opacity = String(cp);
     }}
-  }}
-  var __curTime = 0;
-  window.__timelines = window.__timelines || {{}};
-  window.__timelines.main = {{
-    pause: function () {{ return this; }},
-    duration: function () {{ return TOTAL; }},
-    time: function (v) {{ if (arguments.length) {{ __curTime = Number(v) || 0; renderAt(__curTime); return this; }} return __curTime; }},
-    seek: function (t) {{ __curTime = Number(t) || 0; renderAt(__curTime); return this; }},
-  }};
-  renderAt(0);'''
-
-
-def normalize_captions_words(captions: Sequence[Dict[str, Any]]) -> List[Dict[str, Any]]:
-    """توحيد الكلمات (startMs/endMs أو start/end) إلى ثوانٍ مرتّبة — النسخة الوحيدة."""
-    norm: List[Dict[str, Any]] = []
-    for w in captions:
-        st = float(w.get("start") if w.get("start") is not None else float(w.get("startMs") or 0) / 1000.0)
-        en = float(w.get("end") if w.get("end") is not None else float(w.get("endMs") or 0) / 1000.0)
-        txt = str(w.get("text") or w.get("word") or "").strip()
-        if txt:
-            norm.append({"text": txt, "start": round(st, 3), "end": round(max(en, st + 0.1), 3)})
-    return norm
+  }}{TIMELINE_CONTRACT_JS}'''
 
 
 def scene_word_timings(scene_text: str, start: float, dur: float) -> List[Dict[str, float]]:
@@ -282,3 +269,29 @@ def scene_word_timings(scene_text: str, start: float, dur: float) -> List[Dict[s
     n = max(len([w for w in str(scene_text).split() if w]), 1)
     step = min(0.06, max(dur / (n + 2), 0.02))
     return [{"start": round(start + i * step, 3)} for i in range(n)]
+
+
+# ── Wave 7.5 — تجميع ستايل agency_kinetic من السياق الموحّد (ctx) ───────────
+
+def build_kinetic_html(ctx: Dict[str, Any]) -> str:
+    """يبني ستايل «agency_kinetic» كاملاً من سياق prepare_ctx الموحّد — نفس
+    التركيبة الأصلية (شريط تقدم متوهج + شارة البراند + مشاهد kinetic + CTA +
+    كاريوكي هرموزي + صوت) بعقد window.__timelines.main الحتمي."""
+    dna = dict(ctx["dna"])
+    dna["total_sec"] = ctx["total_sec"]
+    scenes: List[Dict[str, Any]] = ctx["scenes"]
+    timing: List[Dict[str, Any]] = ctx["timing"]
+    sections = "".join(
+        build_scene_html(sc, i, ACCENTS[i % len(ACCENTS)], t["start"])
+        for i, (sc, t) in enumerate(zip(scenes, timing)))
+    body = f'''
+  <div class="progress"><i></i></div>
+  <span id="brand-badge" class="brand">{ctx["brand"]}</span>
+  {sections}
+  {f'<div id="cta-bar" class="cta">{ctx["cta"]}</div>' if ctx["cta"] else ''}
+  <div class="karaoke" id="karaoke"></div>
+  {ctx["audio_html"]}'''
+    return wrap_html(ctx["title"], ctx["width"], ctx["height"], ctx["total_sec"],
+                     build_stage_css(dna, bool(ctx["beats"])), body,
+                     build_timeline_js(timing, ctx["captions_json"], ctx["beats"],
+                                       ctx["total_sec"]))

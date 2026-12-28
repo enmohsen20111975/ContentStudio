@@ -1,16 +1,67 @@
 'use client';
 /**
- * CampaignStyleBar.tsx — شريط الإستايل والصوت والمحرك (Wave 4).
+ * CampaignStyleBar.tsx — شريط الإستايل والصوت والمحرك (Wave 4) + مبدّل الستايلات
+ * البصرية الأربعة الرسمية (Wave 7.5).
  * ============================================================================
  * اختيار 100% رسومي: فيديو مرجعي + تحليل إستايل + صوت مذيع (معاينة صوتية)
  * + موسيقى + محرك ريندر — صفر كتابة يدوية، ألوان هوية الاستوديو حصراً.
+ * Wave 7.5: صف «الستايل البصري» — 🎲 تلقائي (بدون تكرار) يفوّض محرك التدوير
+ * الذكي (pick_next_visual_style: لا يتكرر نفس الستايل مرتين متتاليتين لنفس
+ * البراند) أو أحد الستايلات الأربعة حصراً (emerald/teal/amber/rose — بلا
+ * indigo/blue/violet/purple) + VisualStyleSwitcher لغرفة الفيديو المتقن.
  */
 import React, { useRef, useState } from 'react';
 import { AudioLines, Film, Image as ImageIcon, Music4, Play, Sparkles, Upload, Volume2 } from 'lucide-react';
 import { toast } from 'sonner';
-import type { LibraryItem, MarketingController, MediaFolder } from '@/lib/use-marketing';
+import type { LibraryItem, MarketingController, MediaFolder, VisualStyleId } from '@/lib/use-marketing';
 import { LlmModeSwitcher } from '@/components/studio/CommercialPresets';
 import { cn } from '@/lib/utils';
+
+// ── Wave 7.5 — السجل الرسمي للستايلات البصرية (نفس ترتيب backend) ──────────
+export interface VisualStyleOption {
+  id: VisualStyleId;
+  label_ar: string;
+  hint_ar: string;
+}
+
+export const VISUAL_STYLE_OPTIONS: VisualStyleOption[] = [
+  { id: 'auto', label_ar: '🎲 تلقائي (بدون تكرار)', hint_ar: 'المخرج يبدّل الستايل بذكاء — لا تكرار مرتين متتاليتين لنفس البراند' },
+  { id: 'viral_photo_clean', label_ar: '🖼️ ريل بصري نظيف', hint_ar: 'الصورة ملء الشاشة بلا علب + عنوان أبيض ضخم بحدود سوداء + زوم سينمائي' },
+  { id: 'editorial_infographic', label_ar: '📊 إنفوجرافيك تحليلي', hint_ar: 'خطوط قطرية فخمة + أيقونات كهرمانية + بطاقات مقارنة + سطر مصدر صادق' },
+  { id: 'browser_spotlight', label_ar: '🌐 متصفح شرح تفاعلي', hint_ar: 'موك-أب متصفح بعنوان حقيقي + خلفيات متناوبة + كاريوكي Pill سطر واحد' },
+  { id: 'agency_kinetic', label_ar: '⚡ وكالة حركي', hint_ar: 'القالب الوكيل الأصلي: تايبوغرافي حركي + إطار Screen-Studio + كاريوكي هرموزي' },
+];
+
+export function styleLabelAr(id: string): string {
+  return VISUAL_STYLE_OPTIONS.find((o) => o.id === id)?.label_ar || String(id);
+}
+
+/** مبدّل الستايل البصري المُتحكَّم به — تستهلكه غرفة الفيديو المتقن (المخرج). */
+export function VisualStyleSwitcher({ value, onChange, disabled }: {
+  value: VisualStyleId;
+  onChange: (id: VisualStyleId) => void;
+  disabled?: boolean;
+}) {
+  const active = VISUAL_STYLE_OPTIONS.find((o) => o.id === value) || VISUAL_STYLE_OPTIONS[0];
+  return (
+    <div className="space-y-1.5" dir="rtl">
+      <p className="text-[11px] font-black text-teal-300">الستايل البصري — اختر بنقرة أو اترك المخرج يبدّل بلا تكرار:</p>
+      <div className="flex flex-wrap gap-1.5" role="group" aria-label="اختيار الستايل البصري">
+        {VISUAL_STYLE_OPTIONS.map((o) => (
+          <button key={o.id} type="button" disabled={disabled} onClick={() => onChange(o.id)}
+            title={o.hint_ar}
+            className={cn('rounded-lg border px-2.5 py-1.5 text-[11px] font-black transition disabled:opacity-50',
+              value === o.id
+                ? 'border-amber-600/70 bg-amber-600/15 text-amber-200 shadow-[0_0_18px_rgba(245,158,11,.18)]'
+                : 'border-zinc-800 bg-zinc-900/60 text-zinc-400 hover:bg-zinc-800/60 hover:text-zinc-200')}>
+            {o.label_ar}
+          </button>
+        ))}
+      </div>
+      <p className="text-[10px] leading-5 text-zinc-500">{active.hint_ar}</p>
+    </div>
+  );
+}
 
 function FolderUploadButton({ folder, onUpload, busy }: {
   folder: MediaFolder; onUpload: (folder: MediaFolder, file: File) => Promise<void>; busy: boolean;
@@ -94,6 +145,20 @@ export function CampaignStyleBar({ c }: { c: MarketingController }) {
 
   return (
     <div className="grid gap-3 lg:grid-cols-4">
+      {/* Wave 7.5 — الستايل البصري الأربعة + التدوير الذكي بلا تكرار */}
+      <section className="rounded-xl border border-amber-800/50 bg-gradient-to-b from-amber-950/20 to-zinc-900/60 p-3 lg:col-span-4">
+        <h3 className="mb-2 flex items-center gap-1.5 text-xs font-black text-amber-300">
+          <Sparkles className="h-4 w-4" /> الستايل البصري (Wave 7.5) — أربعة ستايلات مصرية + تدوير بلا تكرار
+        </h3>
+        <VisualStyleSwitcher value={c.options.visual_style}
+          onChange={(id) => c.setOption('visual_style', id)}
+          disabled={c.busy === 'run'} />
+        <p className="mt-1.5 text-[10px] leading-5 text-zinc-500">
+          «تلقائي» يختار من ترتيب مناسب لعمود المحتوى ويستبعد ستايل آخر فيديو لنفس البراند من الذاكرة التسويقية —
+          والستايل الذي اختاره المخرج يظهر في تقرير النتيجة.
+        </p>
+      </section>
+
       {/* مبدّل سرعة العقل (Wave 5) — 100% رسومي */}
       <section className="rounded-xl border border-zinc-800 bg-zinc-900/50 p-3">
         <h3 className="mb-2 flex items-center gap-1.5 text-xs font-black text-amber-300">
