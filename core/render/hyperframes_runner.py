@@ -85,7 +85,10 @@ def build_hyperframes_html(spec: Dict[str, Any]) -> str:
 
     norm_captions = tpl.normalize_captions_words(list(spec.get("captions_words") or []))
     captions_json = json.dumps(norm_captions, ensure_ascii=False)
-    audio_html = f'<audio id="vo" src="{audio_rel}" preload="auto"></audio>' if audio_rel else ""
+    audio_html = (
+        f'<audio id="vo" src="{audio_rel}" data-start="0" data-duration="{float(total_sec):.2f}" preload="auto"></audio>'
+        if audio_rel else ""
+    )
     w_px, h_px = dna["width"], dna["height"]
     dna["total_sec"] = float(total_sec)
     return f'''<!DOCTYPE html>
@@ -146,7 +149,22 @@ def write_composition(spec: Dict[str, Any], comp_dir: Path) -> Path:
         for key in ("image", "video"):  # Wave 7 — فيديو Walkthrough يُنسخ مثل الصورة
             _stage_media_asset(scene, key, assets_dir)
         staged_scenes.append(scene)
-    spec = {**spec, "scenes": staged_scenes}
+    staged_audio = str(spec.get("audio_rel") or "")
+    if staged_audio:
+        a_src = Path(staged_audio)
+        if not a_src.is_absolute():
+            for base in (comp_dir, comp_dir.parent, ROOT / "outputs", ROOT):
+                cand = (base / staged_audio).resolve()
+                if cand.is_file():
+                    a_src = cand
+                    break
+        if a_src.is_file():
+            assets_dir.mkdir(parents=True, exist_ok=True)
+            a_dst = assets_dir / a_src.name
+            if not a_dst.exists():
+                shutil.copy2(a_src, a_dst)
+            staged_audio = f"assets/{a_src.name}"
+    spec = {**spec, "scenes": staged_scenes, "audio_rel": staged_audio}
     html = build_hyperframes_html(spec)
     (comp_dir / "index.html").write_text(html, encoding="utf-8")
     comp_meta = {
