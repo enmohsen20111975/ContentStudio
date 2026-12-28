@@ -63,6 +63,7 @@ def _run_tts_scene(text: str, out_wav: Path, voice: str, ref_audio: str,
         raise RuntimeError(
             f"بيئة الصوت غير موجودة: {venv} — ثبّت .venv-gpu أولاً "
             "(لا تحويل تلقائي لمحرك آخر — صوت المالك المعتمد فقط)")
+    out_wav = out_wav.resolve()
     out_wav.parent.mkdir(parents=True, exist_ok=True)
     cmd = [str(venv), "generate_voiceover.py", "--text", text, "--voice", voice,
            "--out", str(out_wav)]
