@@ -86,7 +86,8 @@ export function CampaignStyleBar({ c }: { c: MarketingController }) {
       setPreviewing('');
       return;
     }
-    audioRef.current = new Audio(`/api/backend${item.url}`);
+    const src = item.url.startsWith('/api/') ? `/api/backend${item.url.slice(4)}` : `/api/backend${item.url}`;
+    audioRef.current = new Audio(src);
     audioRef.current.play().then(() => setPreviewing(item.name)).catch(() => toast.error('تعذر تشغيل المعاينة الصوتية'));
     audioRef.current.onended = () => setPreviewing('');
   };

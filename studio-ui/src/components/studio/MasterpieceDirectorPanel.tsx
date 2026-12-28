@@ -180,7 +180,10 @@ export function MasterpieceDirectorPanel({ c, consoleCtl }: {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ persona, voice_file: vf }),
       });
-      new Audio(`${BACKEND}${b.audio_url}`).play()
+      const audioSrc = b.audio_url.startsWith('/api/')
+        ? `${BACKEND}${b.audio_url.slice(4)}`
+        : `${BACKEND}${b.audio_url}`;
+      new Audio(audioSrc).play()
         .catch(() => toast.error('تعذر تشغيل العينة الصوتية'));
     } catch (e) { toast.error((e as Error).message); }
     finally { setAuditioning(''); }

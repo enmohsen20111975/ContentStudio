@@ -6,6 +6,10 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
+  experimental: {
+    // السماح لعمليات Habibi-TTS CUDA (تأخذ ~45 ثانية) بدون timeout عند 30 ثانية
+    proxyTimeout: 180_000,
+  },
   webpack(config) {
     // توحيد نسخة remotion من مخزن الـ Monorepo الموحّد (node_modules/.bun)
     config.resolve.alias = {
@@ -22,8 +26,9 @@ const nextConfig = {
       // أصول المحرك العامة (الشعار/الصوت/الصور) — staticFile('x') في المعاينة
       { source: '/public/:path*', destination: `${backend}/studio-assets/:path*` },
       { source: '/studio-assets/:path*', destination: `${backend}/studio-assets/:path*` },
-      // مخرجات خط الإنتاج (صوت/فيديو/صور PNG) — كما تعيدها الـ API حرفياً
+      // مخرجات خط الإنتاج ومكتبة التسويق — كما تعيدها الـ API حرفياً
       { source: '/api/outputs/:path*', destination: `${backend}/api/outputs/:path*` },
+      { source: '/api/marketing/:path*', destination: `${backend}/api/marketing/:path*` },
       // شعار المحرك الافتراضي داخل GenericAdReel (staticFile → /logo-square.png)
       { source: '/logo-square.png', destination: `${backend}/studio-assets/logo-square.png` },
     ];

@@ -25,7 +25,8 @@ type PlatformId = (typeof PLATFORM_TABS)[number]['id'];
 
 function backendUrl(url?: string | null): string | null {
   if (!url) return null;
-  return url.startsWith('http') ? url : `/api/backend${url}`;
+  if (url.startsWith('http')) return url;
+  return url.startsWith('/api/') ? `/api/backend${url.slice(4)}` : `/api/backend${url}`;
 }
 
 export function PublishKitCard({ item, c }: { item: CampaignItem; c: MarketingController }) {
