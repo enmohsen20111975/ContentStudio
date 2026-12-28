@@ -248,18 +248,19 @@ def _continue_production(pkg: Dict[str, Any], job: Any) -> Dict[str, Any]:
         mp4_name = "render.mp4"
         render_info = {"engine": "remotion"}
 
-    # نسخ تلقائي للفيديو النهائي إلى مجلد الخرج الموحّد media/export/ حتى لا يبحث عنه المالك
+    # نسخ تلقائي للفيديو النهائي إلى مجلد الخرج الموحّد media/export/ (HyperFrames ينسخ بالفعل، ننسخ Remotion فقط لمنع التكرار)
     exported_name = ""
-    try:
-        import shutil as _shutil  # noqa: PLC0415
-        src_mp4 = pdir / mp4_name
-        if src_mp4.is_file():
-            exp_dir = ROOT / "media" / "export"
-            exp_dir.mkdir(parents=True, exist_ok=True)
-            exported_name = f"{time.strftime('%Y-%m-%d_%H%M')}_{brand}_{pkg['run_id']}.mp4"
-            _shutil.copy2(src_mp4, exp_dir / exported_name)
-    except OSError:
-        exported_name = ""
+    if render_engine != "hyperframes":
+        try:
+            import shutil as _shutil  # noqa: PLC0415
+            src_mp4 = pdir / mp4_name
+            if src_mp4.is_file():
+                exp_dir = ROOT / "media" / "export"
+                exp_dir.mkdir(parents=True, exist_ok=True)
+                exported_name = f"{time.strftime('%Y-%m-%d_%H%M')}_{brand}_{pkg['run_id']}.mp4"
+                _shutil.copy2(src_mp4, exp_dir / exported_name)
+        except OSError:
+            exported_name = ""
 
     # الغلاف الحقيقي من الفيديو المنتَج فعلاً
     thumb_note = ""
