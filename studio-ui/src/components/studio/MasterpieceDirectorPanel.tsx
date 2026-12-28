@@ -69,17 +69,23 @@ export function MasterpieceDirectorPanel({ c, consoleCtl }: {
   const [personas, setPersonas] = useState<PersonaVoice[]>([]);
   const [voiceMap, setVoiceMap] = useState<Record<string, string>>({});
   const [voiceOptions, setVoiceOptions] = useState<string[]>([]);
+  const [voiceTranscripts, setVoiceTranscripts] = useState<Record<string, string>>({});
+  const [trPersona, setTrPersona] = useState('');
+  const [trDraft, setTrDraft] = useState('');
+  const [savingTr, setSavingTr] = useState(false);
   const [auditioning, setAuditioning] = useState<string>('');
   const lastEventRef = useRef(0);
   const doneRef = useRef(false);
   const libraryVoices = (c.library?.voices || []).map((v) => v.name);
 
   useEffect(() => {
-    api<{ personas: PersonaVoice[]; mapping: Record<string, string>; voices_available: string[] }>('/marketing/personas/voices')
+    api<{ personas: PersonaVoice[]; mapping: Record<string, string>; voices_available: string[];
+          voices?: Array<{ name: string; transcript_ar: string }> }>('/marketing/personas/voices')
       .then((b) => {
         setPersonas(b.personas); setVoiceMap(b.mapping || {});
         setVoiceOptions(b.voices_available?.length ? b.voices_available
           : (c.library?.voices || []).map((v) => v.name));
+        setVoiceTranscripts(Object.fromEntries((b.voices || []).map((v) => [v.name, v.transcript_ar || ''])));
       })
       .catch(() => setVoiceOptions(libraryVoices));
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -179,6 +185,28 @@ export function MasterpieceDirectorPanel({ c, consoleCtl }: {
     } catch (e) { toast.error((e as Error).message); }
     finally { setAuditioning(''); }
   }, [voiceMap]);
+
+  const openTranscript = useCallback((persona: string) => {
+    const vf = voiceMap[persona] || '';
+    setTrPersona((cur) => (cur === persona ? '' : persona));
+    setTrDraft(vf ? (voiceTranscripts[vf] ?? '') : '');
+  }, [voiceMap, voiceTranscripts]);
+
+  const saveTranscript = useCallback(async (persona: string) => {
+    const vf = voiceMap[persona];
+    if (!vf) { toast.error('اختر ملف صوت للشخصية أولاً ثم اكتب نص عينته'); return; }
+    if (!trDraft.trim()) { toast.error('النص فارغ — اكتب الجملة المنطوقة فعلاً في العينة'); return; }
+    setSavingTr(true);
+    try {
+      await api<{ chars: number }>(`/marketing/voices/${encodeURIComponent(vf)}/transcript`, {
+        method: 'PUT', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ transcript_ar: trDraft }),
+      });
+      setVoiceTranscripts((p) => ({ ...p, [vf]: trDraft }));
+      toast.success('نص العينة محفوظ فعلاً — الاستنساخ سيكون أسرع وأدق بلا Whisper');
+    } catch (e) { toast.error((e as Error).message); }
+    finally { setSavingTr(false); }
+  }, [voiceMap, trDraft]);
 
   const copyText = useCallback((t: string) => {
     navigator.clipboard.writeText(t).then(() => toast.success('نُسخ للحافظة'))
@@ -331,6 +359,10 @@ export function MasterpieceDirectorPanel({ c, consoleCtl }: {
             className="rounded-lg border border-teal-700/60 px-3 py-1.5 text-[11px] font-black text-teal-300 hover:bg-teal-900/30">
             📋 نسخ نص {platformTab === 'facebook' ? 'أول كومنت فيسبوك' : PLATFORM_TABS.find((t) => t.id === platformTab)?.label_ar}
           </button>
+          <a href={`${BACKEND}/marketing/director/${result.run_id}/export-zip`} download
+            className="rounded-lg bg-amber-600/90 px-3 py-1.5 text-[11px] font-black text-white hover:bg-amber-500">
+            📦 تحميل باقة النشر (ZIP للموبايل)
+          </a>
         </section>
       )}
 
@@ -340,19 +372,46 @@ export function MasterpieceDirectorPanel({ c, consoleCtl }: {
           <Mic className="h-4 w-4" /> ربط الشخصيات بالأصوات + تجربة النطق
         </h3>
         {personas.map((p) => (
-          <div key={p.id} className="flex flex-wrap items-center gap-2 rounded-lg border border-zinc-800 bg-zinc-950/40 px-2.5 py-2">
-            <span className="w-44 shrink-0 text-[11px] font-black text-zinc-200">{p.label_ar}</span>
-            <select value={voiceMap[p.id] || ''}
-              onChange={(e) => saveVoice(p.id, e.target.value)}
-              className="flex-1 rounded-lg border border-zinc-800 bg-zinc-950/70 px-2 py-1 text-[11px] text-zinc-200 focus:border-teal-700 focus:outline-none">
-              <option value="">— بلا ربط (الصوت الافتراضي) —</option>
-              {(voiceOptions.length ? voiceOptions : libraryVoices).map((v) => <option key={v} value={v}>{v}</option>)}
-            </select>
-            <button type="button" disabled={auditioning === p.id || !voiceMap[p.id]} onClick={() => audition(p.id)}
-              className="rounded-lg border border-amber-700/60 px-2.5 py-1 text-[11px] font-black text-amber-300 hover:bg-amber-900/25 disabled:opacity-40">
-              {auditioning === p.id ? 'جارٍ التوليد…' : 'جرّب نطق جملة'}
-            </button>
-          </div>
+          <React.Fragment key={p.id}>
+            <div className="flex flex-wrap items-center gap-2 rounded-lg border border-zinc-800 bg-zinc-950/40 px-2.5 py-2">
+              <span className="w-44 shrink-0 text-[11px] font-black text-zinc-200">{p.label_ar}</span>
+              <select value={voiceMap[p.id] || ''}
+                onChange={(e) => saveVoice(p.id, e.target.value)}
+                className="flex-1 rounded-lg border border-zinc-800 bg-zinc-950/70 px-2 py-1 text-[11px] text-zinc-200 focus:border-teal-700 focus:outline-none">
+                <option value="">— بلا ربط (الصوت الافتراضي) —</option>
+                {(voiceOptions.length ? voiceOptions : libraryVoices).map((v) => <option key={v} value={v}>{v}</option>)}
+              </select>
+              <button type="button" onClick={() => openTranscript(p.id)}
+                className={cn('rounded-lg border px-2.5 py-1 text-[11px] font-black transition',
+                  trPersona === p.id ? 'border-teal-600/70 bg-teal-600/15 text-teal-200'
+                    : 'border-zinc-800 text-zinc-400 hover:bg-zinc-800/60')}>
+                📝 نص العينة {voiceMap[p.id] && voiceTranscripts[voiceMap[p.id]] ? '✓' : ''}
+              </button>
+              <button type="button" disabled={auditioning === p.id || !voiceMap[p.id]} onClick={() => audition(p.id)}
+                className="rounded-lg border border-amber-700/60 px-2.5 py-1 text-[11px] font-black text-amber-300 hover:bg-amber-900/25 disabled:opacity-40">
+                {auditioning === p.id ? 'جارٍ التوليد…' : 'جرّب نطق جملة'}
+              </button>
+            </div>
+            {trPersona === p.id && (
+              <div className="space-y-1.5 rounded-lg border border-teal-800/50 bg-teal-950/20 px-3 py-2.5">
+                <label className="text-[11px] font-black text-teal-200">
+                  نص عينة الصوت (اختياري — لتسريع ودقة الاستنساخ){voiceMap[p.id] ? ` — ${voiceMap[p.id]}` : ''}
+                </label>
+                <textarea value={trDraft} onChange={(e) => setTrDraft(e.target.value)}
+                  rows={2} maxLength={400} placeholder="اكتب الجملة المنطوقة فعلاً في العينة الصوتية كما نُطقت حرفياً"
+                  className="w-full rounded-lg border border-zinc-800 bg-zinc-950/70 px-2 py-1.5 text-[11px] leading-6 text-zinc-200 focus:border-teal-700 focus:outline-none" />
+                <div className="flex items-center justify-between">
+                  <span className="text-[10px] text-zinc-500">
+                    يُحفظ بجانب العينة media/voices/&lt;اسم&gt;.txt — يوفّر استدعاء Whisper.
+                  </span>
+                  <button type="button" disabled={savingTr || !voiceMap[p.id]} onClick={() => saveTranscript(p.id)}
+                    className="rounded-lg bg-teal-600/85 px-3 py-1 text-[11px] font-black text-white hover:bg-teal-500 disabled:opacity-40">
+                    {savingTr ? 'جارٍ الحفظ…' : 'حفظ النص'}
+                  </button>
+                </div>
+              </div>
+            )}
+          </React.Fragment>
         ))}
         <p className="text-[10px] leading-5 text-zinc-500">
           الربط يُحفظ فعلياً في config/voice_personas.local.json (مستبعد من Git — لا أسرار في المستودع).

@@ -111,6 +111,29 @@ def build_hyperframes_html(spec: Dict[str, Any]) -> str:
 </html>'''
 
 
+def _stage_media_asset(scene: Dict[str, Any], key: str, assets_dir: Path) -> None:
+    """نسخ أصل مشهد (image أو video) إلى assets/ داخل التركيبة بمسار نسبي —
+    والغير موجود يُسقط بأمانة (بلا روابط مختلقة — Rule 27)."""
+    raw = str(scene.get(key) or "")
+    if not raw:
+        return
+    src = Path(raw)
+    if not src.is_absolute():
+        for base in (ROOT / "remotion-engine" / "public", ROOT / "outputs"):
+            cand = base / raw
+            if cand.is_file():
+                src = cand
+                break
+    if src.is_file():
+        assets_dir.mkdir(parents=True, exist_ok=True)
+        dst = assets_dir / src.name
+        if not dst.exists():
+            shutil.copy2(src, dst)
+        scene[key] = f"assets/{src.name}"
+    else:
+        scene[key] = ""
+
+
 def write_composition(spec: Dict[str, Any], comp_dir: Path) -> Path:
     """يكتب تركيبة hyperframes داخل مجلد المخرجات ويعيد مسار index.html.
     صور المشاهد الموجودة فعلياً تُنسخ إلى assets/ داخل التركيبة (مسار نسبي) —
@@ -120,23 +143,8 @@ def write_composition(spec: Dict[str, Any], comp_dir: Path) -> Path:
     staged_scenes: List[Dict[str, Any]] = []
     for scene in list(spec.get("scenes") or []):
         scene = dict(scene)
-        img = str(scene.get("image") or "")
-        if img:
-            src = Path(img)
-            if not src.is_absolute():
-                for base in (ROOT / "remotion-engine" / "public", ROOT / "outputs"):
-                    cand = base / img
-                    if cand.is_file():
-                        src = cand
-                        break
-            if src.is_file():
-                assets_dir.mkdir(parents=True, exist_ok=True)
-                dst = assets_dir / src.name
-                if not dst.exists():
-                    shutil.copy2(src, dst)
-                scene["image"] = f"assets/{src.name}"
-            else:
-                scene["image"] = ""
+        for key in ("image", "video"):  # Wave 7 — فيديو Walkthrough يُنسخ مثل الصورة
+            _stage_media_asset(scene, key, assets_dir)
         staged_scenes.append(scene)
     spec = {**spec, "scenes": staged_scenes}
     html = build_hyperframes_html(spec)

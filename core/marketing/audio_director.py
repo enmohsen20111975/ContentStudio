@@ -29,6 +29,24 @@ from core.audio.captions import deterministic_align, srt_lines
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 BREATH_SEC = 0.20  # وقفة نَفَس طبيعية بين المشاهد
+REF_TEXT_MAX = 400  # حد نص العينة المرجعية (الحقة المنطوقة في المقطع)
+
+
+def ref_text_for(ref_audio: str) -> str:
+    """نص العينة المرجعية من <stem>.txt بجانب ملف الصوت (Wave 7 — 7.2).
+
+    المالك يضع media/voices/<name>.mp3 + <name>.txt فيه الجملة المنطوقة
+    فعلاً في العينة — فيتجنب Habibi-TTS استدعاء Whisper (أسرع وأدق).
+    بلا ملف نص ← نص فارغ بصراحة (بلا تخمين)."""
+    if not ref_audio:
+        return ""
+    txt = Path(ref_audio).with_suffix(".txt")
+    if not txt.is_file():
+        return ""
+    try:
+        return txt.read_text(encoding="utf-8").strip()[:REF_TEXT_MAX]
+    except OSError:
+        return ""
 
 
 def _venv_python() -> Path:
@@ -50,6 +68,9 @@ def _run_tts_scene(text: str, out_wav: Path, voice: str, ref_audio: str,
            "--out", str(out_wav)]
     if ref_audio:
         cmd += ["--ref-audio", str(Path(ref_audio).resolve())]
+        ref_text = ref_text_for(ref_audio)  # Wave 7 — نص العينة بجانب الصوت يوفّر Whisper
+        if ref_text:
+            cmd += ["--ref-text", ref_text]
     proc = subprocess.Popen(cmd, cwd=str(ROOT / "remotion-engine"), stdout=subprocess.PIPE,
                             stderr=subprocess.STDOUT, text=True, bufsize=1)
     if job:
@@ -78,18 +99,16 @@ def _run_tts_scene(text: str, out_wav: Path, voice: str, ref_audio: str,
 
 
 def resolve_live_demo_image(brand_id: str) -> str:
-    """أحدث لقطة حية موجودة فعلاً لهذا البراند — أو نص فارغ بصراحة (بلا تزييف)."""
+    """Wave 7 — عبر ensure_live_demo_asset (تصوير حي تلقائي عند الحاجة)،
+    ويعيد الصورة فقط — بصراحة فارغ إن لا أصل حي (بلا تزييف)."""
     try:
-        from core.harvester import sources as src_reg  # noqa: PLC0415
-        has_live = any(str(s.get("brand_id")) == brand_id and s.get("live_url")
-                       for s in src_reg.load_sources())
-    except (OSError, ValueError):
+        from core.marketing.live_demo_resolver import ensure_live_demo_asset  # noqa: PLC0415
+        res = ensure_live_demo_asset(brand_id)
+    except Exception:  # noqa: BLE001 — أي فشل يعود للاعتياب السلبي الصادق
         return ""
-    if not has_live:
-        return ""
-    outs = ROOT / "outputs"
-    candidates = sorted(outs.glob("capture_*/*.png") if outs.is_dir() else [], key=lambda p: p.stat().st_mtime)
-    return str(candidates[-1]) if candidates else ""
+    if res.get("kind") == "image" and res.get("path"):
+        return str(res["path"])
+    return ""
 
 
 def _concat_wavs(scene_files: List[Path], dst: Path) -> bool:

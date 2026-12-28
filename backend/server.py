@@ -538,6 +538,7 @@ def run_voice_stage(project_id: str, text: str, voice: str,
                     music_src: Optional[str] = None,
                     karaoke_captions: bool = True,
                     ref_audio: str = "",
+                    ref_text: str = "",
                     voice_engine: str = "") -> Dict[str, Any]:
     """المرحلة 2ب — Habibi-TTS EGY عبر .venv-gpu كـ Subprocess معزول.
 
@@ -545,6 +546,9 @@ def run_voice_stage(project_id: str, text: str, voice: str,
       "" / "habibi_clone" : Habibi-TTS CUDA — وref_audio (كليب media/voices)
                             يستنسخ صوتاً مخصصاً عبر --ref-audio (عصا VRAM إلزامية).
       "edge_tts"          : Edge-TTS فوري 0-VRAM (ar-EG-ShakirNeural/Salma).
+
+    Wave 7 — ref_text اختياري: نص العينة المرجعية المنطوقة فعلاً (من
+    media/voices/<stem>.txt) يُمرّر عبر --ref-text — استنساخ أسرع وأدق بلا Whisper.
 
     Wave 3 بعد التوليد مباشرة (0 VRAM — CPU حصراً):
       - هندسة إذاعية: قص صمت + EBU R128 + دمج موسيقى مع Auto-Ducking (اختياري).
@@ -596,6 +600,8 @@ def run_voice_stage(project_id: str, text: str, voice: str,
                "--text", text, "--voice", voice, "--out", str(out_mp3)]
         if ref_audio:
             cmd += ["--ref-audio", str(Path(ref_audio).resolve())]
+        if ref_text:
+            cmd += ["--ref-text", str(ref_text)[:400]]  # Wave 7 — نص العينة (بلا Whisper)
         # Wave 5 — Popen مراقَب: بث stdout سطراً بسطر للكونسول الحي + إلغاء فوري
         proc = subprocess.Popen(cmd, cwd=str(REMOTION_DIR), stdout=subprocess.PIPE,
                                 stderr=subprocess.STDOUT, text=True, bufsize=1)

@@ -84,8 +84,8 @@ def build_stage_css(dna: Dict[str, Any], has_beats: bool) -> str:
   .screen-studio .titlebar b {{ color: var(--soft); font-size: 17px; font-weight: 700;
     margin-inline-start: 8px; }}
   .screen-studio .viewport {{ overflow: hidden; }}
-  .screen-studio img {{ width: 100%; display: block; transform-origin: 50% 45%;
-    will-change: transform; }}
+  .screen-studio img, .screen-studio video {{ width: 100%; display: block;
+    transform-origin: 50% 45%; will-change: transform; }}
   /* كاريوكي هرموزي عالي التباين */
   .karaoke {{ position: absolute; bottom: 7%; right: 4%; left: 4%; text-align: center;
     font-size: 48px; font-weight: 900; direction: rtl; z-index: 20; }}
@@ -125,8 +125,18 @@ def build_scene_html(scene: Dict[str, Any], index: int, accent: str, delay_sec: 
     text = str(scene.get("text") or "")
     subtext = str(scene.get("subtext") or "")
     image = str(scene.get("image") or "")
+    video = str(scene.get("video") or "")
     big = "font-size:78px;" if kind in ("hook", "cta") else "font-size:56px;"
-    if image:
+    # Wave 7 — فيديو Walkthrough داخل إطار Screen-Studio (مزامَن مع timeline — بلا صوت)
+    if video:
+        img_html = (
+            f'<div class="screen-studio"><div class="titlebar">'
+            f'<span class="dot"></span><span class="dot"></span><span class="dot"></span>'
+            f'<b>Live Walkthrough</b></div>'
+            f'<div class="viewport"><video id="ss-vid-{index}" src="{video}" '
+            f'muted playsinline preload="auto"></video></div></div>'
+        )
+    elif image:
         img_html = (
             f'<div class="screen-studio"><div class="titlebar">'
             f'<span class="dot"></span><span class="dot"></span><span class="dot"></span>'
@@ -202,6 +212,20 @@ def build_timeline_js(scenes: Sequence[Dict[str, Any]], words_json: str,
     ssImgs.forEach(function (img) {{
       var z = 1 + 0.08 * easeOutCubic(now / Math.max(TOTAL, 0.1));
       img.style.transform = 'scale(' + z.toFixed(4) + ')';
+    }});
+    // Wave 7 — مزامنة فيديو Walkthrough مع المشهد (muted + currentTime حتمي)
+    SCENES.forEach(function (sc, i) {{
+      var el = scenes[i];
+      if (!el) return;
+      var vd = el.querySelector('video');
+      if (!vd) return;
+      var on = now >= sc.start && now < sc.start + sc.dur;
+      if (!on) {{ try {{ vd.pause(); }} catch (e) {{}} return; }}
+      var lt = now - sc.start;
+      if (vd.readyState >= 1 && vd.duration && lt > vd.duration - 0.05) lt = Math.max(0, vd.duration - 0.05);
+      if (Math.abs(vd.currentTime - lt) > 0.034) {{
+        try {{ vd.pause(); vd.currentTime = lt; }} catch (e) {{}}
+      }}
     }});
     // كاريوكي هرموزي: نافذة 4 كلمات + توهج وتكبير للكلمة النشطة
     var kar = document.getElementById('karaoke');

@@ -196,12 +196,17 @@ def _produce_item(item: Dict[str, Any], campaign: Dict[str, Any], options: Dict[
     # 3+4) الصوت: تفريغ VRAM (habibi فقط) ثم المحرك المختار
     voice_file = str(options.get("voice_file") or "")
     ref_audio = ""
+    ref_text = ""
     if voice_engine == "habibi_clone" and voice_file:
         from core.media import studio_library  # noqa: PLC0415
+        from core.marketing.audio_director import ref_text_for  # noqa: PLC0415 — Wave 7
 
         ref_audio = str(studio_library.resolve_library_item("voices", voice_file))
+        ref_text = ref_text_for(ref_audio)
     voice_label = "استنساخ Habibi المخصص" if voice_engine == "habibi_clone" else "Edge-TTS سريع 0-VRAM"
     _log(job, "tts", f"المرحلة 2 — الصوت ({voice_label})…", base_pct + 35)
+    if ref_text:
+        _log(job, "tts", f"نص العينة المرجعية موجود ({len(ref_text)} حرف) — استنساخ أسرع وأدق بلا Whisper", base_pct + 36)
     try:
         srv.run_voice_stage(
             project_id, script["narration_script"], "habibi-eg", job=job,
@@ -209,6 +214,7 @@ def _produce_item(item: Dict[str, Any], campaign: Dict[str, Any], options: Dict[
             music_src=options.get("music_file"),
             karaoke_captions=True,
             ref_audio=ref_audio,
+            ref_text=ref_text,
             voice_engine=voice_engine)
     except Exception as exc:
         if voice_engine == "edge_tts":
@@ -262,7 +268,8 @@ def _produce_item(item: Dict[str, Any], campaign: Dict[str, Any], options: Dict[
                 {"text": str(s.get("text") or ""), "subtext": str(s.get("subtext") or ""),
                  "kind": str(s.get("type") or "text"),
                  "duration_sec": float(s.get("durationSec") or 3),
-                 "image": str(s.get("image") or "")}
+                 "image": str(s.get("image") or ""),
+                 "video": str(s.get("video") or "")}
                 for s in (project.get("scenes") or [])
             ],
             "captions_words": _read_captions(pdir),

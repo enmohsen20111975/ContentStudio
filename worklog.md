@@ -1,8 +1,29 @@
 # worklog.md — سجل العمل المستمر في ContentStudio
 
-> آخر تحديث: 2026-12-27 — **Wave 6: مدير التسويق المصري المحترف (الفيديو المتقن — الجودة لا الكم)** — مكتمل ومُتحقَّق منه فعلياً (`check:all` 0 أخطاء + `build` 4/4 + `46/46` دخاني Wave 6 + رجعي Wave 4 `49/49` وWave 5 `41/41`) وجاهز للدفع على `main`.
+> آخر تحديث: 2026-12-28 — **Wave 7: التصوير الحي التلقائي + نص العينة المرجعية + باقة النشر ZIP للموبايل** — مكتمل ومُتحقَّق منه فعلياً (`check:all` 0 أخطاء + `build` ناجح 4/4 + `53/53` دخاني Wave 7 + رجعي Wave 6 `47/47`) ومدفوع على `main`.
 
 ---
+
+## Wave 7 — التصوير الحي التلقائي قبل الريندر + نص العينة + ZIP الموبايل (هذا التسليم)
+
+### المخرج 7.1 — `ensure_live_demo_asset` + فيديو Walkthrough في Screen-Studio
+- **`core/marketing/live_demo_resolver.py` (جديد، 145 سطراً):** فحص أحدث لقطة/فيديو للبراند في `outputs/<brand>/captures/**` (الكانوني) و`outputs/capture_*` (يُنسَب عبر manifest.brand_id فقط — لا نسبة أعمى)، الحديث (< 6 س) يعاد فوراً `fresh=False`، وإلا تصوير حي أوتوماتيكي عبر `live_capture.run_screenshots` (viewport mobile محاذي للريلز) ببث التقدم `job.emit("capture", ...)`، وغياب `live_url`/فشل الشبكة = `kind="none"` + `warning_ar` صادق بلا كسر الريندر. مربوط في `_continue_production` (يحوّل اللقطة لمشاهد live_product_demo كصورة أو الفيديو لـ `scene["video"]`) وفي `resolve_live_demo_image` (تفويض كامل).
+- **`hyperframes_templates.py`:** مشهد فيديو داخل إطار Screen-Studio عبر `<video id="ss-vid-N" muted playsinline preload="auto">`، وفي `build_timeline_js` مزامنة حتمية كل فريم: `currentTime = now - sc.start` (مقصوصة على مدة الفيديو، بفرق > 34ms فقط، مع pause إجباري — بلا autoplay ولا صوت)، وبقاء الصورة بـ Focus Zoom كما هي، وCSS مشترك للصورة والفيديو.
+- **`hyperframes_runner.py`:** `write_composition` ينسخ أصول image/video حصراً الموجودة فعلاً إلى `assets/` بمسار نسبي (موحّد في `_stage_media_asset`) — أوفلاين 100%.
+
+### المخرج 7.2 — تسريع استنساخ الصوت بنص العينة (ref_text)
+- **`audio_director.py`:** مساعد `ref_text_for(ref_audio)` يقرأ `media/voices/<stem>.txt` (حد 400 حرف) و`_run_tts_scene` يمرّره تلقائياً عبر `--ref-text` لـ `generate_voiceover.py` — بلا Whisper.
+- **`server.py` + `batch_runner.py`:** `run_voice_stage` يقبل `ref_text` ويضيفه للأمر، و`_produce_item` يكتشف النص ويسجّل «استنساخ أسرع وأدق» + تمريره للمحاولة الاحتياطية أيضاً.
+- **`backend/routers/director.py`:** `PUT /api/marketing/voices/{voice_name}/transcript` يحفظ `media/voices/<stem>.txt` مع مُدقّق صارم (regex + رفض `..` وفواصل المسارات + إثبات وجود ملف الصوت نفسه) و`GET /personas/voices` يعيد `voices` بأسماء + `transcript_ar` (مع بقاء `voices_available` قائمة أسماء لتوافق خلفي) — و`MasterpieceDirectorPanel.tsx`: زر «📝 نص العينة» قابل للطي لكل شخصية + حفظ فوري بجانب «جرّب نطق جملة».
+
+### المخرج 7.3 — باقة النشر ZIP للموبايل بنقرة واحدة
+- **`core/marketing/export_zip.py` (جديد، 134 سطراً):** `build_publish_zip` عبر `zipfile` القياسية حصراً — الفيديو المُنتَج فعلاً (يفضّل hyperframes ثم الأحدث) + `thumbnail.png` + `subtitles.srt` + **`انشر_هنا.txt`** عربي منظّم: توقيت القاهرة والمنصات الموصى بها + بوست فيسبوك بلا رابط + قسم منفصل «أول كومنت لفيسبوك» بالرابط + كابشن تيك توك/ريلز وسؤال التفاعل + يوتيوب/Shorts + لينكدإن + تليجرام (تنسيق حصراً — النصوص من publish_kit بعد حراس الصدق، بلا توليد نص جديد). بلا MP4 = `FileNotFoundError` صادق.
+- **نقطتا تحميل:** `GET /api/marketing/director/{run_id}/export-zip` و`GET /api/marketing/campaigns/{campaign_id}/items/{item_id}/export-zip` — `FileResponse application/zip` و404 عربي صادق إن لم يُنتج الفيديو بعد — وأزرار «📦 تحميل باقة النشر (ZIP للموبايل)» في بطاقة النتيجة المتقنة وبطاقة الجاهز للنشر.
+
+### التحقق (تشغيل فعلي)
+- `scripts/test_wave7_smoke.py` = **53/53**: صدق المُحلّل بلا live_url وإعادة اللقطة الحديثة بلا شبكة؛ فيديو Screen-Studio مُزامَن أوفلاين ونسخه إلى assets/؛ حفظ النص فعلاً + رفض `../` عبر HTTP والمُدقّق المباشر + `transcript_ar` في الاستجابة + التمرير التلقائي `--ref-text` في الطبقات الثلاث؛ فحص الأرشيف فعلياً بـ `zipfile.ZipFile` (انشر_هنا.txt + «أول كومنت لفيسبوك» + توقيت القاهرة + البوست بلا رابط والكومنت بالرابط الكنسي) + نقطتا التحميل 200 و404 الصادق؛ الحفاظ على symlink `.venv-gpu` بلا فكّ + صفر مسارات منزلية/أسرار/ألوان محرّمة.
+- رجعي: Wave 6 = **47/47** (لا شيء انكسر) · `bun run check:all` = **0 أخطاء** · `bun run build` = **نجاح 4/4** (358 kB).
+- ملاحظة صادقة: التجميع هنا في بيئة نظيفة بلا GPU/LMStudio/Habibi — مسار الصوت والرندر الفعلي على عتاد المالك كما في كل الـ waves السابقة، وكل الحراسات تعرض أسباب النقص بدل فشل صامت.
 
 ## Wave 6 — عقل الوكالة المصرية + الصوت أولاً + غرفة الفيديو المتقن (هذا التسليم)
 

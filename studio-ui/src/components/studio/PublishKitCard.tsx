@@ -12,6 +12,8 @@ import { toast } from 'sonner';
 import type { CampaignItem, MarketingController } from '@/lib/use-marketing';
 import { cn } from '@/lib/utils';
 
+const BACKEND = '/api/backend';
+
 const PLATFORM_TABS = [
   { id: 'tiktok_reels', label: 'TikTok/Reels' },
   { id: 'youtube', label: 'YouTube' },
@@ -32,6 +34,10 @@ export function PublishKitCard({ item, c }: { item: CampaignItem; c: MarketingCo
   const mp4Url = backendUrl(project?.mp4_url);
   const thumbUrl = backendUrl(project?.thumbnail_url);
   const srtUrl = backendUrl(project?.srt_url);
+  // Wave 7 — باقة نشر ZIP للموبايل بضغطة واحدة (404 عربي صادق إن لم يُنتج بعد)
+  const zipUrl = c.campaign?.id
+    ? `${BACKEND}/marketing/campaigns/${c.campaign.id}/items/${item.id}/export-zip`
+    : null;
 
   const kitText = useMemo(() => {
     const brand = item.brand;
@@ -84,6 +90,11 @@ export function PublishKitCard({ item, c }: { item: CampaignItem; c: MarketingCo
             className={cn('inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-[11px] font-black',
               thumbUrl ? 'border-amber-700/60 text-amber-300 hover:bg-amber-600/10' : 'border-zinc-800 text-zinc-600 pointer-events-none')}>
             <ImageIcon className="h-3.5 w-3.5" /> Thumbnail
+          </a>
+          <a href={zipUrl || undefined} download target="_blank" rel="noreferrer" aria-disabled={!zipUrl}
+            className={cn('inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-[11px] font-black',
+              zipUrl ? 'bg-amber-600/90 text-white hover:bg-amber-500' : 'border border-zinc-800 text-zinc-600 pointer-events-none')}>
+            📦 تحميل باقة النشر (ZIP للموبايل)
           </a>
         </div>
         {thumbUrl && (

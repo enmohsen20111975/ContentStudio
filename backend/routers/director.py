@@ -21,26 +21,29 @@
 from __future__ import annotations
 
 import json
+import re
 import time
 from pathlib import Path
 from typing import Any, Dict, List, Literal, Optional
 
 from fastapi import APIRouter, HTTPException
+from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
 from backend.jobs import BATON, start_job
 from core.media import studio_library
 from core.marketing import egypt_calendar
-from core.marketing.audio_director import (
-    resolve_live_demo_image, synthesize_scene_aligned_audio)
+from core.marketing.audio_director import synthesize_scene_aligned_audio
 from core.marketing.batch_runner import BRAND_TO_ID
 from core.marketing.egyptian_director import (
     list_runs, load_run_state, package_to_script_payload, run_creative_stages,
     save_run_state)
 from core.marketing.egyptian_prompts import EGYPTIAN_PERSONAS
+from core.marketing.live_demo_resolver import ensure_live_demo_asset
 from core.marketing.publish_kit import build_egypt_publish_kit, save_publish_kit
 
 ROOT = Path(__file__).resolve().parent.parent.parent
+OUTPUTS_DIR = ROOT / "outputs"
 VOICES_MAP_PATH = ROOT / "config" / "voice_personas.local.json"
 AUDITION_DIR = ROOT / "outputs" / "auditions"
 
@@ -77,6 +80,10 @@ class AuditionRequest(BaseModel):
     text_ar: str = ""
 
 
+class VoiceTranscriptRequest(BaseModel):
+    transcript_ar: str                       # الجملة المنطوقة فعلاً في العينة (≤ 400 حرف)
+
+
 def _load_voice_map() -> Dict[str, str]:
     if not VOICES_MAP_PATH.is_file():
         return {}
@@ -100,6 +107,40 @@ def _public_pkg(pkg: Dict[str, Any]) -> Dict[str, Any]:
     return out
 
 
+# ── Wave 7 — نص عينة الصوت (ref_text) — حماية صارمة ضد Path Traversal ─────
+
+_VOICE_NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.\-]{0,63}$")
+_VOICE_AUDIO_EXTS = (".mp3", ".wav", ".m4a")
+
+
+def _voice_transcript_path(voice_name: str) -> Path:
+    """مسار <stem>.txt آمن — يرفض أي ../ أو فواصل مسارات أو أسماء مشبوهة صراحة."""
+    name = str(voice_name or "").strip()
+    if not name or not _VOICE_NAME_RE.match(name) or ".." in name:
+        raise ValueError(
+            f"اسم ملف الصوت غير آمن: «{name[:60]}» — الاسم المسموح حروف/أرقام/_-. فقط "
+            "(حماية صارمة ضد Path Traversal)")
+    stem = Path(name).stem
+    audio = next((studio_library.folder_path("voices") / f"{stem}{ext}"
+                  for ext in _VOICE_AUDIO_EXTS
+                  if (studio_library.folder_path("voices") / f"{stem}{ext}").is_file()), None)
+    if audio is None:
+        raise ValueError(
+            f"لا يوجد ملف صوت «{stem}» في media/voices — ارفع العينة أولاً ثم احفظ نصها")
+    return audio.with_suffix(".txt")
+
+
+def _read_voice_transcript(voice_name: str) -> str:
+    try:
+        p = _voice_transcript_path(voice_name)
+    except ValueError:
+        return ""
+    try:
+        return p.read_text(encoding="utf-8").strip()[:400] if p.is_file() else ""
+    except OSError:
+        return ""
+
+
 # ── خط الإنتاج بعد الاعتماد: صوت متزامن ← لقطة حية ← رندر ← غلاف ← نشر ─────
 
 def _continue_production(pkg: Dict[str, Any], job: Any) -> Dict[str, Any]:
@@ -115,17 +156,24 @@ def _continue_production(pkg: Dict[str, Any], job: Any) -> Dict[str, Any]:
     scenes = [dict(sc) for sc in pkg.get("scenes", [])]
     topic = str(pkg.get("title_ar") or pkg.get("winning_hook") or "فيديو متقن")
 
-    # اللقطة الحية لمشاهد live_product_demo — أحدث لقطة موجودة فعلاً أو بلا شيء
-    live_img = resolve_live_demo_image(brand_id or "")
+    # اللقطة/الفيديو الحي لمشاهد live_product_demo — Wave 7: تصوير حي تلقائي عند الحاجة
+    live_res = ensure_live_demo_asset(brand_id or "", str(pkg.get("column") or ""), job=job)
+    live_path = str(live_res.get("path") or "")
+    live_kind = str(live_res.get("kind") or "none")
     live_used = 0
     for sc in scenes:
-        if sc.get("visual_type") == "live_product_demo" and live_img:
-            sc["image"] = live_img
-            live_used += 1
-    if pkg.get("scenes") and live_img and live_used:
-        job.emit("capture", f"رُبطت أحدث لقطة حية ({live_used} مشهد) — {Path(live_img).name}", 65)
+        if sc.get("visual_type") != "live_product_demo" or not live_path:
+            continue
+        if live_kind == "image":
+            sc["image"] = live_path
+        elif live_kind == "video":
+            sc["video"] = live_path
+        live_used += 1
+    if pkg.get("scenes") and live_used:
+        job.emit("capture", f"أصل حي {live_kind} مربوط ({live_used} مشهد) — {Path(live_path).name}", 65)
     elif any(sc.get("visual_type") == "live_product_demo" for sc in scenes):
-        job.emit("capture", "لا لقطة حية محفوظة لهذا البراند — المشهد نصي بصراحة (بلا تزييف)", 65)
+        job.emit("capture", live_res.get("warning_ar")
+                 or "لا أصل حي محفوظ لهذا البراند — المشهد نصي بصراحة (بلا تزييف)", 65)
 
     # الصوت المتزامن بالميللي ثانية — يكتب voice_mastered.mp3 + الترجمات في مجلد المشروع
     project_id, pdir = srv._new_project_dir(brand_id)
@@ -330,16 +378,69 @@ def director_run(run_id: str) -> Dict[str, Any]:
     return _public_pkg(state)
 
 
+@director_router.get("/{run_id}/export-zip")
+def director_export_zip(run_id: str) -> FileResponse:
+    """📦 باقة النشر ZIP للموبايل بضغطة واحدة (Wave 7) — 404 عربي صادق إن لم
+    يُنتج الفيديو بعد."""
+    from core.marketing.export_zip import ZIP_NAME, build_publish_zip  # noqa: PLC0415
+
+    state = load_run_state(run_id)
+    if not state:
+        raise HTTPException(status_code=404, detail=f"تشغيل غير موجود: «{run_id}»")
+    rel_dir = str(((state.get("result") or {}).get("rel_dir")) or "")
+    if not rel_dir:
+        raise HTTPException(status_code=404,
+                            detail="لم يُنتج الفيديو بعد لهذا التشغيل — لا باقة نشر محفوظة")
+    pdir = OUTPUTS_DIR / rel_dir
+    kit_file = pdir / "publish_kit.json"
+    if not kit_file.is_file():
+        raise HTTPException(status_code=404,
+                            detail="لا باقة نشر محفوظة لهذا التشغيل — اكمل الإنتاج أولاً")
+    try:
+        kit = json.loads(kit_file.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise HTTPException(status_code=500, detail=f"ملف باقة النشر تالف: {exc}") from exc
+    try:
+        out = build_publish_zip(pdir, kit, pdir / ZIP_NAME,
+                                egypt_slot=state.get("egypt_slot"))
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    return FileResponse(str(out), media_type="application/zip",
+                        filename=f"نشر_موبايل_{run_id}.zip")
+
+
 # ── ربط الشخصيات بالأصوات + تجربة النطق ─────────────────────────────────────
 
 @personas_router.get("/personas/voices")
 def get_persona_voices() -> Dict[str, Any]:
+    voices = studio_library.list_folder("voices")
     return {
         "personas": [{"id": pid, "label_ar": p["label_ar"], "columns": p["columns"]}
                      for pid, p in EGYPTIAN_PERSONAS.items()],
         "mapping": _load_voice_map(),
-        "voices_available": [it["name"] for it in studio_library.list_folder("voices")],
+        "voices_available": [it["name"] for it in voices],
+        # Wave 7 — نص العينة المرجعية لكل ملف صوت (لتسريع ودقة الاستنساخ)
+        "voices": [{"name": it["name"], "transcript_ar": _read_voice_transcript(it["name"])}
+                   for it in voices],
     }
+
+
+@personas_router.put("/voices/{voice_name}/transcript")
+def set_voice_transcript(voice_name: str, req: VoiceTranscriptRequest) -> Dict[str, Any]:
+    """حفظ/تحديث media/voices/<stem>.txt — الجملة المنطوقة فعلاً في العينة،
+    يوفّر استدعاء Whisper في Habibi-TTS (أسرع وأدق). حماية صارمة ضد Path Traversal."""
+    text = str(req.transcript_ar or "").strip()
+    if not text:
+        raise HTTPException(status_code=422,
+                            detail="النص فارغ — اكتب الجملة المنطوقة فعلاً في العينة صوتياً")
+    try:
+        p = _voice_transcript_path(voice_name)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    p.write_text(text[:400] + "\n", encoding="utf-8")
+    return {"ok": True, "voice_name": str(voice_name),
+            "transcript_file": f"media/voices/{p.name}", "chars": len(text[:400]),
+            "note_ar": "حُفظ فعلاً — سيُمرّر تلقائياً عبر --ref-text لاستنساخ أسرع وأدق بلا Whisper"}
 
 
 @personas_router.put("/personas/voices")

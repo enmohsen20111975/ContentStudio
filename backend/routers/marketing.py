@@ -239,3 +239,33 @@ def campaign_item_telegram(campaign_id: str, item_id: str, req: TelegramRequest)
     result = publish_kit.send_to_telegram(message)
     return {"ok": bool(result.get("ok")), "sent": bool(result.get("sent")),
             "message_ar": result.get("message_ar"), "item_id": item_id}
+
+
+@router.get("/campaigns/{campaign_id}/items/{item_id}/export-zip")
+def campaign_item_export_zip(campaign_id: str, item_id: str) -> FileResponse:
+    """📦 باقة النشر ZIP للموبايل لعنصر حملة (Wave 7) — 404 عربي صادق إن لم
+    يُنتج الفيديو بعد."""
+    from core.marketing.export_zip import ZIP_NAME, build_publish_zip  # noqa: PLC0415
+
+    try:
+        campaign = campaign_planner.load_campaign(campaign_id)
+    except ValueError as exc:
+        raise _err(404, str(exc)) from exc
+    item = next((it for it in campaign.get("items") or [] if it.get("id") == item_id), None)
+    if not item:
+        raise _err(404, f"العنصر غير موجود في الحملة: {item_id}")
+    rel_dir = str(((item.get("project") or {}).get("rel_dir")) or "")
+    pdir = OUTPUTS_DIR / rel_dir if rel_dir else None
+    kit_file = (pdir / "publish_kit.json") if pdir else None
+    if kit_file is None or not kit_file.is_file():
+        raise _err(404, "لم يُنتج الفيديو بعد لهذا العنصر — لا باقة نشر محفوظة")
+    try:
+        kit = json.loads(kit_file.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise _err(500, f"ملف باقة النشر تالف: {exc}") from exc
+    try:
+        out = build_publish_zip(pdir, kit, pdir / ZIP_NAME)
+    except FileNotFoundError as exc:
+        raise _err(404, str(exc)) from exc
+    return FileResponse(str(out), media_type="application/zip",
+                        filename=f"نشر_موبايل_{item_id}.zip")
