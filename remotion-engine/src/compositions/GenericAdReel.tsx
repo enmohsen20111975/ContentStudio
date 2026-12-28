@@ -17,7 +17,7 @@
  */
 import React from 'react';
 import {
-  AbsoluteFill, Audio, Img, Sequence, interpolate, spring, staticFile,
+  AbsoluteFill, Audio, Img, OffthreadVideo, Sequence, interpolate, spring, staticFile,
   useCurrentFrame, useVideoConfig,
 } from 'remotion';
 import { buildSketchPaths } from '../lib/sketchShapes';
@@ -25,6 +25,8 @@ import type { SubtitleCue } from '../types';
 import { TikTokSubtitleOverlay } from '../elements/TikTokSubtitleOverlay';
 import { DataWidgetRenderer } from '../elements/DataWidgetElements';
 import { isDataWidgetElement, type AdDataWidgetElement } from '../elements/data-element-types';
+import { BlurMediaBackdrop, mediaTransform } from '../components/SceneVisualLayer';
+import { EditorEffectLayer } from '../components/EditorEffectLayer';
 
 // ── Element types ────────────────────────────────────────────────────
 export type AdElementEntrance =
@@ -67,6 +69,8 @@ export interface AdTextElement {
   /** عدد فريمات الظهور بعد التأخير — للقص من خط الزمن (افتراضي: حتى نهاية المشهد) */
   visibleFrames?: number;
   shadow?: boolean;
+  /** Wave 8 — حدود سوداء واضحة حول الحروف (-webkit-text-stroke) للوضوح فوق الصور */
+  stroke?: boolean;
 }
 
 export interface AdImageElement {
@@ -87,6 +91,13 @@ export interface AdImageElement {
   entrance?: AdElementEntrance;
   delay?: number;
   shadow?: boolean;
+  // ── Wave 8 — وسائط وحركة (اختياري بالكامل — توافق خلفي 100%) ──
+  /** نوع الوسيط: image (افتراضي) أو video مرفوع من المحرر */
+  mediaKind?: 'image' | 'video';
+  /** حركة حتمية على الوسيط — نفس رياضيات SceneVisualLayer (Rule 28) */
+  motion?: 'none' | 'ken-burns-in' | 'ken-burns-out' | 'pan-left' | 'pan-right';
+  /** معامل الزوم 1..1.8 (شريط المحرر 100%–180%) */
+  zoom?: number;
 }
 
 // عناصر البيانات البصرية (Wave 2) معرّفة في ../elements/data-element-types.ts —
@@ -128,8 +139,26 @@ export interface AdScene {
   elements: AdElement[];
   /** لوح أبيض (whiteboard): خلفية ورق + شبكة خفيفة — العناصر ترسم تدريجياً */
   whiteboard?: boolean;
-  /** انتقال دخول المشهد (CapCut-ستايل preset) — الافتراضي 'fade' (السلوك السابق) */
-  transition?: 'none' | 'fade' | 'slide' | 'zoom';
+  /** انتقال دخول المشهد (CapCut-ستايل preset) — الافتراضي 'fade' (السلوك السابق).
+   *  Wave 8: أضيف slide-left / slide-right / wipe */
+  transition?: 'none' | 'fade' | 'slide' | 'zoom' | 'slide-left' | 'slide-right' | 'wipe';
+  /** مدة انتقال الدخول بالثواني (غيابها = 8 فريمات كما كان حرفياً — توافق خلفي) */
+  transitionSec?: number;
+  // ── Wave 8 — حقول اختيارية بالكامل (غيابها = السلوك القديم حرفياً) ──
+  /** نص النطق الخاص بالمشهد (مولّد الصوت عبر /api/pipeline/editor-tts) */
+  narration?: string;
+  /** النص الرئيسي للمشهد (تقرأه طبقة المؤثر عند الحاجة) */
+  text?: string;
+  /** نص ثانوي يعرضه طبقة المؤثر عند الحاجة */
+  subtext?: string;
+  /** مؤثر من السجل (الـ 25 في effects/index.ts) — يُرسم فوق الخلفية وتحت العناصر */
+  effect?: string;
+  /** بيانات حقيقية للتأثيرات الرسومية (Rule 27 — بلا اختراع أرقام) */
+  data?: { label: string; value: number; color?: string }[];
+  /** صورة المشهد لطبقة المؤثر/الخلفية المموّهة (اسم ملف public/ أو URL) */
+  image?: string;
+  /** خلفية المشهد الحديثة: solid | gradient | blur-media من نفس الصورة */
+  bgStyle?: { type?: 'solid' | 'gradient' | 'blur-media'; color?: string; color2?: string };
 }
 
 // type alias (وليس interface) — ليُرضي قيد Record<string, unknown> في <Composition> في Remotion 4.0.550
@@ -257,7 +286,10 @@ const TextElementView: React.FC<{ el: AdTextElement }> = ({ el }) => {
       borderRadius: el.bg ? (el.radius ?? 18) : undefined,
       boxShadow: el.bg && el.shadow !== false
         ? '0 10px 34px rgba(0,0,0,0.45)' : (el.shadow ? '0 6px 26px rgba(0,0,0,0.55)' : undefined),
-      textShadow: el.bg ? undefined : (el.shadow ? '0 4px 18px rgba(0,0,0,0.6)' : undefined),
+      textShadow: el.bg ? undefined : (el.shadow !== false || el.stroke
+        ? '0 4px 18px rgba(0,0,0,0.6)' : undefined),
+      // Wave 8 — حدود سوداء واضحة حول الحروف (نمط ريلز الفيروسي) فوق أي صورة
+      ...(el.stroke ? { WebkitTextStroke: `${Math.max(2, Math.round(el.fontSize / 22))}px #0a0f0d`, paintOrder: 'stroke' as const } : {}),
     }}>
       {visibleText}
       {caretVisible && <span style={{ opacity: 0.65 }}>|</span>}
@@ -265,14 +297,21 @@ const TextElementView: React.FC<{ el: AdTextElement }> = ({ el }) => {
   );
 };
 
-// ── Image element ────────────────────────────────────────────────────
-const ImageElementView: React.FC<{ el: AdImageElement }> = ({ el }) => {
+// ── Image element (Wave 8: يدعم الفيديو المرفوع + حركة حتمية ken-burns/pan) ──
+const ImageElementView: React.FC<{ el: AdImageElement; sceneFrames: number }> = ({ el, sceneFrames }) => {
   const { opacity, transform } = useEntrance(el.entrance, el.delay);
   const frame = useCurrentFrame();
   const badgeOpacity = interpolate(frame - (el.delay || 0), [12, 24], [0, 1], {
     extrapolateLeft: 'clamp', extrapolateRight: 'clamp',
   });
   const src = resolveImg(el.src);
+  // حركة حتمية على الوسيط — نفس رياضيات طبقة المشهد الموحد (SceneVisualLayer)
+  const motionT = mediaTransform(
+    el.motion && el.motion !== 'none' ? el.motion : undefined,
+    el.zoom,
+    sceneFrames > 0 ? frame / sceneFrames : 0,
+  );
+  const isVideo = el.mediaKind === 'video';
   return (
     <div style={{
       position: 'absolute', left: el.x, top: el.y,
@@ -285,10 +324,16 @@ const ImageElementView: React.FC<{ el: AdImageElement }> = ({ el }) => {
       boxShadow: el.shadow !== false ? '0 12px 44px rgba(0,0,0,0.5)' : undefined,
       background: 'rgba(255,255,255,0.04)',
     }}>
-      {src ? (
+      {src && isVideo ? (
+        // فيديو مرفوع من المحرر — مكتوم دائماً (التعليق الصوتي هو مصدر الصوت)
+        <OffthreadVideo src={src} muted style={{
+          width: '100%', height: '100%',
+          objectFit: el.fit || 'cover', display: 'block', transform: motionT,
+        }} />
+      ) : src ? (
         <Img src={src} style={{
           width: '100%', height: '100%',
-          objectFit: el.fit || 'cover', display: 'block',
+          objectFit: el.fit || 'cover', display: 'block', transform: motionT,
         }} />
       ) : (
         // placeholder شفاف للمعاينة فقط — الرندر الفعلي يتحقق من وجود الملف
@@ -390,27 +435,46 @@ const WhiteboardBackdrop: React.FC = () => (
 
 const SceneView: React.FC<{ scene: AdScene }> = ({ scene }) => {
   const frame = useCurrentFrame();
+  const { fps } = useVideoConfig();
   // انتقال دخول المشهد — preset نظيف داخل نطاق فريمات المشهد نفسه
   // (لا يغيّر حساب المدة إطلاقاً — الرندر النهائي مطابق للمعاينة)
   const transition = scene.transition || 'fade';
-  const T_DUR = 8; // فريمات الانتقال
+  // Wave 8 — transitionSec يحدد مدة الانتقال (الغياب = 8 فريمات كما كان حرفياً)
+  const T_DUR = scene.transitionSec ? Math.max(1, Math.round(scene.transitionSec * fps)) : 8;
   let sceneOpacity = 1;
   let sceneTransform = 'none';
   if (transition === 'fade') {
-    sceneOpacity = interpolate(frame, [0, 7], [0, 1], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' });
-  } else if (transition === 'slide') {
+    sceneOpacity = interpolate(frame, [0, T_DUR - 1], [0, 1], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' });
+  } else if (transition === 'slide' || transition === 'slide-right') {
     sceneOpacity = interpolate(frame, [0, T_DUR], [0, 1], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' });
     const x = interpolate(frame, [0, T_DUR], [110, 0], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' });
+    sceneTransform = `translateX(${x}px)`;
+  } else if (transition === 'slide-left') {
+    sceneOpacity = interpolate(frame, [0, T_DUR], [0, 1], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' });
+    const x = interpolate(frame, [0, T_DUR], [-110, 0], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' });
     sceneTransform = `translateX(${x}px)`;
   } else if (transition === 'zoom') {
     sceneOpacity = interpolate(frame, [0, T_DUR], [0, 1], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' });
     const s = interpolate(frame, [0, T_DUR], [1.14, 1], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' });
     sceneTransform = `scale(${s})`;
   }
+  // Wave 8 — wipe: كشف من اليمين لليسار (اتجاه القراءة العربية) — نفس رياضيات SceneReel
+  const wipeInset = transition === 'wipe'
+    ? `inset(0 0 0 ${interpolate(frame, [0, T_DUR], [100, 0], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' })}%)`
+    : undefined;
   return (
-    <AbsoluteFill style={{ opacity: sceneOpacity, transform: sceneTransform }}>
+    <AbsoluteFill style={{ opacity: sceneOpacity, transform: sceneTransform, clipPath: wipeInset }}>
       {scene.whiteboard ? (
         <WhiteboardBackdrop />
+      ) : scene.bgStyle ? (
+        // Wave 8 — خلفية حديثة: solid/gradient/blur-media من نفس صورة المشهد
+        scene.bgStyle.type === 'blur-media' ? (
+          <BlurMediaBackdrop src={scene.image || (scene.elements.find((el) => el.type === 'image') as AdImageElement | undefined)?.src} />
+        ) : scene.bgStyle.type === 'gradient' ? (
+          <AbsoluteFill style={{ background: `linear-gradient(135deg, ${scene.bgStyle.color || scene.background}, ${scene.bgStyle.color2 || scene.backgroundGradient || '#064e3b'})` }} />
+        ) : (
+          <AbsoluteFill style={{ background: scene.bgStyle.color || scene.background }} />
+        )
       ) : (
         <AbsoluteFill style={{
           background: scene.backgroundGradient
@@ -418,6 +482,8 @@ const SceneView: React.FC<{ scene: AdScene }> = ({ scene }) => {
             : scene.background,
         }} />
       )}
+      {/* Wave 8 — طبقة المؤثر المختار من الـ 25 (فوق الخلفية وتحت العناصر) */}
+      {scene.effect ? <EditorEffectLayer scene={scene} /> : null}
       {scene.elements.map((el, i) =>
         el.type === 'text'
           ? <TextElementView key={i} el={el as AdTextElement} />
@@ -425,7 +491,7 @@ const SceneView: React.FC<{ scene: AdScene }> = ({ scene }) => {
             ? <SketchElementView key={i} el={el as AdSketchElement} />
             : isDataWidgetElement(el)
               ? <DataWidgetRenderer key={i} el={el} />
-              : <ImageElementView key={i} el={el as AdImageElement} />)}
+              : <ImageElementView key={i} el={el as AdImageElement} sceneFrames={Math.max(1, Math.floor(scene.durationInFrames || 90))} />)}
     </AbsoluteFill>
   );
 };

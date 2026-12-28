@@ -136,6 +136,11 @@ export function buildRichStoryboardFromScriptPackage(pack: ScriptPackage): RichS
       durationInFrames: dur,
       whiteboard: isWb || undefined,
       elements,
+      // Wave 8 — البيانات الحقيقية تنتقل كما هي لطبقة المؤثرات (Rule 27)
+      text: us.text || '',
+      subtext: us.subtext || undefined,
+      effect: us.effect || undefined,
+      data: (us.data || []).map((d) => ({ label: String(d.label), value: Number(d.value) })),
     });
   });
 
@@ -165,4 +170,67 @@ export function storyboardPreviewProps(built: RichStoryboardResult) {
 /** مدة المستند بالثواني (تقدير العرض — الرندر النهائي يزامن من الصوت). */
 export function storyboardDurationSec(built: RichStoryboardResult): number {
   return Math.round((docTotalFrames(built.doc) / 30) * 10) / 10;
+}
+
+// ── Wave 8 — جسر «مدير التسويق» → «المحرر اليدوي» ──────────────────────────
+
+/** مشهد من حزمة غرفة الفيديو المتقن — نصوص حقيقية كما وردت (Rule 27). */
+export interface DirectorSceneLite {
+  beat?: string;
+  tts_text?: string;
+  screen_text?: string;
+  subtext_ar?: string;
+}
+
+/**
+ * يبني مستند المحرر من مشاهد المخرج المتقن — النصوص منسوخة حرفياً:
+ * نص الشاشة من screen_text وإلا tts_text، ونص النطق narration = tts_text،
+ * والنص الثانوي subtext_ar كما هو. بلا تحويل أو اختراع.
+ */
+export function buildEditorDocFromDirectorPack(pack: {
+  title?: string;
+  brief?: string;
+  winning_hook?: string;
+  scenes?: DirectorSceneLite[];
+}): AdProjectDoc {
+  const scenes = (pack.scenes || []).map((sc, idx) => {
+    const mainText = (sc.screen_text || sc.tts_text || '').trim();
+    const sub = (sc.subtext_ar || '').trim();
+    const elements = [
+      createTextElement({
+        text: mainText || `${sc.beat || 'مشهد'} ${idx + 1}`,
+        x: 90, y: idx === 0 ? 360 : 480, width: 900,
+        fontSize: idx === 0 ? 64 : 52,
+        fontWeight: idx === 0 ? 900 : 800,
+        align: 'center',
+        color: '#f8fafc',
+        entrance: idx === 0 ? 'rise' : 'fade',
+      }),
+    ];
+    if (sub) {
+      elements.push(createTextElement({
+        text: sub,
+        x: 90, y: idx === 0 ? 560 : 680, width: 900,
+        fontSize: 38, fontWeight: 600, align: 'center',
+        color: '#94a3b8', entrance: 'fade', delay: 10,
+      }));
+    }
+    return createScene({
+      background: idx === 0 ? '#04211d' : '#060d18',
+      backgroundGradient: '#0f172a',
+      durationInFrames: 90,
+      elements,
+      // نص النطق الحقيقي للمشهد — مصدر زر «ولّد الصوت المصري من النص»
+      narration: (sc.tts_text || '').trim(),
+      text: mainText,
+      subtext: sub || undefined,
+    });
+  });
+  return normalizeAdProjectDoc({
+    name: pack.title || 'فكرة من مدير التسويق',
+    voice: 'habibi-eg',
+    voiceoverText: (pack.scenes || []).map((s) => (s.tts_text || '').trim()).filter(Boolean).join('\n'),
+    music: null,
+    scenes,
+  });
 }

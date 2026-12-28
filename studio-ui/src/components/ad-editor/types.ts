@@ -26,6 +26,13 @@ export interface ProjectSummary {
 export interface RenderResult {
   ok: boolean; filename?: string; downloadUrl?: string; caption?: string; error?: string;
   draft?: boolean; script?: string;
+  /** Wave 8 — نسخة media/export/<timestamp>_editor.mp4 المحفوظة تلقائياً */
+  export_filename?: string;
+  export_path?: string;
+  /** رابط الخلفية الخام (/api/editor-exports/...) كما يعيده الرندر */
+  export_url?: string;
+  /** رابط تحميل النسخة عبر بروكسي الواجهة (يُبنى من export_url في المحرر) */
+  export_download_url?: string;
 }
 
 /** تبويبات السكة اليسرى (Assets Rail). */

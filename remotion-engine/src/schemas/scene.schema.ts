@@ -95,6 +95,53 @@ export const CaptureSpecSchema = z.object({
 }).strict();
 export type CaptureSpec = z.infer<typeof CaptureSpecSchema>;
 
+/**
+ * Wave 8 — التخطيط الحر بنمط CapCut (كل الحقول اختيارية بالكامل — توافق خلفي 100%).
+ * النسب 0..100% من أبعاد الفيديو الفعلية — تُطبَّق حتمياً في SceneVisualLayer
+ * بشكل متطابق بين المعاينة (@remotion/player) والريندر (MP4).
+ */
+
+/** تخطيط النص الحر — الموضع والحجم واللون والخلفية/الحدود والمحاذاة. */
+export const SceneTextLayoutSchema = z.object({
+  xPct: z.number().min(0).max(100).optional(),
+  yPct: z.number().min(0).max(100).optional(),
+  widthPct: z.number().min(5).max(100).optional(),
+  fontSize: z.number().min(12).max(400).optional(),
+  color: z.string().max(40).optional(),
+  bgColor: z.string().max(60).optional(),
+  stroke: z.boolean().optional(),
+  align: z.enum(['center', 'right', 'left']).optional(),
+}).strict().optional();
+export type SceneTextLayout = NonNullable<z.infer<typeof SceneTextLayoutSchema>>;
+
+/** حركة الوسائط الحتمية (زوم سينمائي / تحريك) — بلا عشوائية إطلاقاً. */
+export const SceneMediaMotionSchema = z.enum(['none', 'ken-burns-in', 'ken-burns-out', 'pan-left', 'pan-right']);
+export type SceneMediaMotion = z.infer<typeof SceneMediaMotionSchema>;
+
+/** تخطيط الصورة/الفيديو الحر — الموضع والحجم وfit والزوم والحركة. */
+export const SceneMediaLayoutSchema = z.object({
+  xPct: z.number().min(0).max(100).optional(),
+  yPct: z.number().min(0).max(100).optional(),
+  widthPct: z.number().min(2).max(100).optional(),
+  heightPct: z.number().min(2).max(100).optional(),
+  fit: z.enum(['cover', 'contain']).optional(),
+  zoom: z.number().min(1).max(1.8).optional(),
+  motion: SceneMediaMotionSchema.optional(),
+}).strict().optional();
+export type SceneMediaLayout = NonNullable<z.infer<typeof SceneMediaLayoutSchema>>;
+
+/** خلفية المشهد: لون صلب أو تدرّج أو مموّهة من نفس صورة المشهد (blur 28px). */
+export const SceneBgStyleSchema = z.object({
+  type: z.enum(['solid', 'gradient', 'blur-media']).optional(),
+  color: z.string().max(40).optional(),
+  color2: z.string().max(40).optional(),
+}).strict().optional();
+export type SceneBgStyle = NonNullable<z.infer<typeof SceneBgStyleSchema>>;
+
+/** انتقال دخول المشهد لكل مشهد على حدة (الحتمي داخل أول transitionSec). */
+export const SceneTransitionInSchema = z.enum(['none', 'fade', 'slide-left', 'slide-right', 'zoom', 'wipe']);
+export type SceneTransitionIn = z.infer<typeof SceneTransitionInSchema>;
+
 /** المشهد الموحد — كل الحقول اختيارية عدا id/type (defaults في SceneReel). */
 export const UnifiedSceneSchema = z.object({
   id: z.string().min(1).max(60),
@@ -119,6 +166,19 @@ export const UnifiedSceneSchema = z.object({
   capture: CaptureSpecSchema.optional(),
   /** مدة المشهد بالثواني (3 افتراضياً — تُحتسب المدة الكلية من مجموعها). */
   durationSec: z.number().finite().positive().max(60).optional(),
+  // ── Wave 8 — التخطيط الحر (اختياري بالكامل — غيابه = السلوك القديم حرفياً) ──
+  /** تخطيط النص الحر (xPct/yPct/widthPct/fontSize/color/bgColor/stroke/align). */
+  textLayout: SceneTextLayoutSchema,
+  /** تخطيط الصورة/الفيديو الحر (xPct/yPct/widthPct/heightPct/fit/zoom/motion). */
+  mediaLayout: SceneMediaLayoutSchema,
+  /** خلفية المشهد (solid | gradient | blur-media من نفس صورة المشهد). */
+  bgStyle: SceneBgStyleSchema,
+  /** انتقال دخول هذا المشهد تحديداً — يتجاوز settings.transition عند وجوده. */
+  transitionIn: SceneTransitionInSchema.optional(),
+  /** مدة انتقال الدخول بالثواني (0.45 افتراضياً عند وجود transitionIn). */
+  transitionSec: z.number().finite().min(0.1).max(2).optional(),
+  /** نوع الوسيط — يدعم الفيديو المرفوع في المحرر (imageUrl/mediaUrl كما هي). */
+  mediaKind: z.enum(['image', 'video']).optional(),
 }).strict();
 export type UnifiedScene = z.infer<typeof UnifiedSceneSchema>;
 

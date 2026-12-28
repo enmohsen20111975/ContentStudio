@@ -51,6 +51,7 @@ from backend.media_paths import resolve_media_file  # noqa: E402
 from backend.projects_store import load_project_payload, save_project_payload  # noqa: E402
 from core.audio import captions as captions_mod  # noqa: E402
 from core.audio.mastering import master_voice  # noqa: E402
+from core.marketing.audio_director import synthesize_scene_aligned_audio  # noqa: E402 (Wave 8)
 from core.media.broll_fetcher import attach_auto_broll, has_any_api_key  # noqa: E402
 
 CFG = load_config()
@@ -58,9 +59,12 @@ OUTPUTS_DIR = ROOT / "outputs"
 UPLOADS_DIR = OUTPUTS_DIR / "uploads"
 REMOTION_DIR = ROOT / CFG["render"]["engine_dir"]
 PUBLIC_STUDIO_DIR = REMOTION_DIR / "public" / "studio"
+# Wave 8 — مجلد النسخ النهائية للمحرر (media/export/<timestamp>_editor.mp4)
+MEDIA_EXPORT_DIR = ROOT / "media" / "export"
 OUTPUTS_DIR.mkdir(parents=True, exist_ok=True)
 UPLOADS_DIR.mkdir(parents=True, exist_ok=True)
 PUBLIC_STUDIO_DIR.mkdir(parents=True, exist_ok=True)
+MEDIA_EXPORT_DIR.mkdir(parents=True, exist_ok=True)
 
 ALLOWED_IMAGE_EXT = {".png", ".jpg", ".jpeg", ".webp"}
 ALLOWED_AUDIO_EXT = {".mp3", ".wav", ".m4a", ".ogg"}
@@ -919,6 +923,22 @@ def _stage_local_asset(src: str, project_id: str) -> str:
                 shutil.copy2(f, dst)
             return f"studio/{project_id}/{f.name}"
         return src
+    if src.startswith("/api/marketing/library/file/"):
+        # Wave 8 — ملفات مكتبة التسويق (media/music|voices/…) تُجهَّز للمحرك فعلياً
+        try:
+            from core.media.studio_library import resolve_library_item  # noqa: PLC0415
+            parts = src[len("/api/marketing/library/file/"):].split("/", 1)
+            if len(parts) == 2:
+                f = resolve_library_item(parts[0], parts[1])
+                dst_dir = PUBLIC_STUDIO_DIR / project_id
+                dst_dir.mkdir(parents=True, exist_ok=True)
+                dst = dst_dir / f.name
+                if not dst.exists():
+                    shutil.copy2(f, dst)
+                return f"studio/{project_id}/{f.name}"
+        except ValueError:
+            return src
+        return src
     if src.startswith("/public/"):
         rel = src[len("/public/"):]
         return rel if (REMOTION_DIR / "public" / rel).exists() else src
@@ -1049,6 +1069,23 @@ def run_editor_render_stage(doc: Dict[str, Any], mode: str, frame: int, voice: s
     if code != 0 or not ok_size:
         raise RuntimeError(f"فشل الرندر (exit {code}) — راجع سجل الرندر في الأحداث")
 
+    # Wave 8 — نسخ الفيديو النهائي تلقائياً إلى media/export/<timestamp>_editor.mp4
+    # فشل النسخ لا يُسقط الرندر — يُوثّق بصراحة في النتيجة (بلا ادعاء)
+    export_result: Dict[str, Any] = {}
+    if mode in ("video", "draft") and out_file.suffix == ".mp4":
+        try:
+            MEDIA_EXPORT_DIR.mkdir(parents=True, exist_ok=True)
+            export_name = f"{datetime.now().strftime('%Y%m%d_%H%M%S')}_editor.mp4"
+            shutil.copy2(out_file, MEDIA_EXPORT_DIR / export_name)
+            export_result = {
+                "export_filename": export_name,
+                "export_path": f"media/export/{export_name}",
+                "export_url": f"/api/editor-exports/{export_name}",
+            }
+        except OSError as exc:
+            if job:
+                job.emit("done", f"تعذر نسخ الفيديو إلى media/export: {exc}", 100, kind="warn")
+
     return {
         "ok": True,
         "filename": out_file.name,
@@ -1058,6 +1095,61 @@ def run_editor_render_stage(doc: Dict[str, Any], mode: str, frame: int, voice: s
         "mode": mode,
         "rel_dir": rel_dir,
         "duration_frames": props["durationInFrames"],
+        **export_result,
+    }
+
+
+# ═════════ Wave 8 — صوت المحرر المتزامن (editor-tts) ═════════
+
+def run_editor_tts_stage(texts: List[str], voice_engine: str, ref_voice_path: str,
+                         job: Optional[Job] = None) -> Dict[str, Any]:
+    """توليد صوت متزامن لكل مشاهد المحرر عبر audio_director (عصا الـ VRAM إلزامية):
+    تفريغ LLM → Habibi-TTS لكل مشهد → قياس المدد الفعلية بالميللي ثانية →
+    دمج ومعايرة (Auto-Ducking مع الموسيقى إن وُجدت) → ترجمة متطابقة."""
+    scenes = [{"tts_text": t, "visual_type": "editor"} for t in texts]
+    today = datetime.now().strftime("%Y-%m-%d")
+    pid = f"tts_{datetime.now().strftime('%H%M%S')}_{uuid.uuid4().hex[:6]}"
+    pdir = OUTPUTS_DIR / "editor" / today / pid
+    pdir.mkdir(parents=True, exist_ok=True)
+
+    if job:
+        job.emit("tts", f"تفريغ الـ VRAM ثم توليد صوت {len(texts)} مشهد ({voice_engine})…", 20)
+    ensure_vram_for_tts(job)
+    BATON.set("tts")
+    try:
+        res = synthesize_scene_aligned_audio(
+            scenes, voice_engine=voice_engine, ref_voice_path=ref_voice_path,
+            out_dir=pdir, job=job)
+    finally:
+        BATON.set("idle")
+
+    # تجهيز الصوت النهائي للمعاينة الحية عبر staticFile داخل remotion-engine/public
+    final_audio = Path(res["final_audio"])
+    pub_dst = PUBLIC_STUDIO_DIR / pid
+    pub_dst.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(final_audio, pub_dst / "voiceover.mp3")
+
+    scene_durs = [
+        {
+            "index": m["index"],
+            "duration_sec": m["duration_sec"],
+            "duration_ms": int(round(float(m["duration_sec"]) * 1000)),
+        }
+        for m in res.get("scenes_audio", [])
+    ]
+    rel_dir = f"editor/{today}/{pid}"
+    if job:
+        job.emit("tts", f"الصوت المتزامن جاهز — {len(scene_durs)} مشهد · {res['total_duration_sec']:.2f}s", 95)
+    return {
+        "ok": True,
+        "audio_url": f"studio/{pid}/voiceover.mp3",
+        "audio_download_url": f"/api/outputs/{rel_dir}/voice_mastered.mp3",
+        "total_duration_sec": res["total_duration_sec"],
+        "scenes": scene_durs,
+        "mastering_mode": res.get("mastering_mode", "raw-concat"),
+        "captions_words_count": res.get("captions_words_count", 0),
+        "warnings": res.get("warnings", []),
+        "rel_dir": rel_dir,
     }
 
 
@@ -1071,6 +1163,8 @@ app.add_middleware(
 # ملفات المخرجات الثابتة (صوت/فيديو) — عبر البروكسي: /api/backend/outputs/...
 app.mount("/api/outputs", StaticFiles(directory=str(OUTPUTS_DIR)), name="outputs-static")
 app.mount("/outputs", StaticFiles(directory=str(OUTPUTS_DIR)), name="outputs")
+# Wave 8 — نسخ media/export النهائية للمحرر — عبر البروكسي: /api/backend/editor-exports/...
+app.mount("/api/editor-exports", StaticFiles(directory=str(MEDIA_EXPORT_DIR)), name="editor-exports")
 # أصول المحرك العامة (الشعار + studio/<pid>/voiceover.mp3) — للمعاينة عبر بروكسي /public/*
 app.mount("/studio-assets", StaticFiles(directory=str(REMOTION_DIR / "public")), name="studio-assets")
 
@@ -1149,6 +1243,13 @@ class EditorRenderRequest(BaseModel):
     mode: str = Field(default="draft")  # draft | video | still
     frame: int = Field(default=0, ge=0)
     voice: str = "habibi-eg"
+
+
+class EditorTtsRequest(BaseModel):
+    """Wave 8 — صوت متزامن لكل مشاهد المحرر من media/voices/ عبر عصا الـ VRAM."""
+    texts: List[str] = Field(default_factory=list)
+    voice_file: Optional[str] = None          # اسم كليب في media/voices/
+    voice_engine: Literal["habibi_clone", "edge_tts"] = "habibi_clone"
 
 
 @app.get("/api/health")
@@ -1335,6 +1436,30 @@ def pipeline_editor_render(req: EditorRenderRequest) -> Dict[str, Any]:
     """رندر المحرر اليدوي — job + SSE (نفس بروتوكول العصا: تفريغ قبل TTS)."""
     job = start_job("editor-render", lambda jb: run_editor_render_stage(
         req.doc, req.mode, req.frame, req.voice, job=jb))
+    return {"job_id": job.id, "status": "running",
+            "events_url": f"/api/jobs/{job.id}/events", "job_url": f"/api/jobs/{job.id}"}
+
+
+@app.post("/api/pipeline/editor-tts")
+def pipeline_editor_tts(req: EditorTtsRequest) -> Dict[str, Any]:
+    """Wave 8 — صوت متزامن لمشاهد المحرر: يفرّغ الـ LLM عبر VRAMBaton ثم
+    يولّد صوتاً لكل مشهد ويقيس المدد الفعلية بالميللي ثانية ويعيد رابط الصوت
+    ومدد المشاهد للواجهة فوراً. رفض صادق عند غياب النص أو ملف الصوت."""
+    texts = [str(t or "").strip() for t in (req.texts or [])]
+    texts = [t for t in texts if t]
+    if not texts:
+        raise HTTPException(
+            status_code=422,
+            detail="لا نص لولّد له صوت — اكتب نص النطق أو نص المشهد أولاً (بلا صوت مزيّف)")
+    ref_voice = ""
+    if req.voice_file:
+        from core.media.studio_library import resolve_library_item  # noqa: PLC0415
+        try:
+            ref_voice = str(resolve_library_item("voices", req.voice_file))
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+    job = start_job("editor-tts", lambda jb: run_editor_tts_stage(
+        texts, req.voice_engine, ref_voice, job=jb))
     return {"job_id": job.id, "status": "running",
             "events_url": f"/api/jobs/{job.id}/events", "job_url": f"/api/jobs/{job.id}"}
 

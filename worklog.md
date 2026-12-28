@@ -1,10 +1,40 @@
 # worklog.md — سجل العمل المستمر في ContentStudio
 
-> آخر تحديث: 2026-12-29 — **Wave 7.5: حزمة الستايلات المصرية الأربعة + منع التكرار البصري الذكي** — مكتمل ومُتحقَّق منه فعلياً (`check:all` 0 أخطاء + `build` ناجح + `60/60` دخاني Wave 7.5 + رجعي Waves 2–7 كله صفر فشل + `hyperframes lint` حقيقي بلا أخطاء) ومدفوع على `main`.
+> آخر تحديث: 2026-12-29 — **Wave 8: ترقية المحرر اليدوي إلى محرر بصري كامل بقوة CapCut فوق الـ 24 مؤثراً الموجودة** — مكتمل ومُتحقَّق منه فعلياً (`check:all` 0 أخطاء + `build` ناجح + `93/93` دخاني Wave 8 — وتصحيح صادق: سجل التأثيرات الفعلي 24 مؤثراً وليس 25) ومدفوع على `main`.
 
 ---
 
-## Wave 7.5 — حزمة الستايلات المصرية الأربعة + منع التكرار البصري (هذا التسليم)
+## Wave 8 — المحرر اليدوي بمستوى CapCut (هذا التسليم)
+
+### المخرج 8.1 — العقد الموحد `UnifiedSceneSchema` + التخطيط الحر في `SceneReel.tsx` (توافق خلفي 100%)
+- **`scene.schema.ts`:** حقول اختيارية بالكامل داخل `UnifiedSceneSchema`: `textLayout` (xPct/yPct/widthPct/fontSize/color/bgColor/stroke/align) · `mediaLayout` (xPct/yPct/widthPct/heightPct/fit/zoom/motion: ken-burns-in|out + pan-left|right) · `bgStyle` (solid|gradient|blur-media + color/color2) · `transitionIn` (none|fade|slide-left|slide-right|zoom|wipe) + `transitionSec` (0.45 افتراضياً) · `mediaKind` (image|video) — كلها `.strict()` بنطاقات محددة، وغيابها = السلوك القديم حرفياً.
+- **`components/SceneVisualLayer.tsx` (جديد، 225 سطراً):** التطبيق الفعلي الحتمي 100% — خلفية مموّهة `blur(28px)` من نفس صورة المشهد (بلا فراغ ميت للصور الأفقية)، طبقة وسائط `<OffthreadVideo>/<Img>` بالموضع والحجم النسبي مع `mediaTransform()` **المصدر الوحيد** لرياضيات الحركة (Rule 28)، طبقة نص بحدود `-webkit-text-stroke` عند `stroke: true`، وانتقال دخول لكل مشهد خلال أول `transitionSec`.
+- **`SceneReel.tsx`:** يطبّق الطبقات الحرية عند وجود الحقول (bgStyle يغلب على الخلفية، mediaLayout يرسم الوسائط ويحل محل تأثيرات الصور لمنع الرسم المزدوج، textLayout يرسم النص الحر) — والانتقال لكل مشهد `transitionIn` يتجاوز `settings.transition` — لأن نفس المكوّن يعمل في المعاينة (`@remotion/player`) والريندر (`MP4`) فالتطابق 100% تلقائي.
+- **`effects/props.ts` (جديد، 85 سطراً):** `buildEffectProps` انتقل من SceneReel ليُعاد استخدامه حصراً من طبقة المحرر أيضاً (مصدر واحد — Rule 28) + `DATA_DRIVEN_EFFECTS` + `IMAGE_EFFECTS`.
+
+### المخرج 8.2 — طبقة السحب والتكبير المباشر على الكانفاس
+- **`InteractiveCanvasOverlay.tsx` (جديد، 265 سطراً):** React Pointer Events أصلية 100% (صفر مكتبات — حماية باقة الإنترنت) تركب فوق `@remotion/player` في `StudioEditor` مع زر تشغيل/إيقاف وضع التحرير: النقر لتحديد عنصر النص أو الصورة/الفيديو · سحب لأي مكان يحدّث xPct/yPct لحظياً (0–100%) · مقبض زاوية للتكبير (widthPct/heightPct أو fontSize للنص) · أزرار سريعة فوق الكانفاس (توسيط أفقي · ملء الشاشة للصورة · أعلى/وسط/أسفل للنص · إعادة ضبط) · التزام واحد عند رفع الزر (خطوة تراجع واحدة — نفس نمط PreviewStage المثبت ضد كراش React #185: rAF على DOM أثناء السحب بلا setState).
+- **`PreviewStage.tsx`:** خاصيتان اختياريتان `overlay` + `hideSelectionBox` (إخفاء صندوق السحب القديم عند تفعيل الوضع الجديد — منع الازدواج).
+
+### المخرج 8.3 — لوحة الخصائص الكاملة + ترتيب المشاهد + الصوت والموسيقى + التصدير
+- **`SceneVisualInspector.tsx` (جديد، 350 سطراً — بالضبط):** 3 تبويبات: **النص والصوت** (نص الشاشة + نص النطق + حجم خط slider + لون نص/خلفية + حدود سوداء + محاذاة + **«🎙️ ولّد الصوت المصري من النص (Habibi-TTS)»** يختار صوتاً من `media/voices/`) · **الصورة/الفيديو والحركة** (رفع صورة/فيديو للمشهد + cover/contain + زوم 100%–180% + حركة: ثابت/زوم للداخل/للخارج/يمين/يسار) · **المؤثرات والانتقالات والخلفية** (كل مؤثرات السجل مصنّفة بالعربية + `transitionIn` بستة أنماط ومدته + `bgStyle` لون صلب/تدرّج/مموّه من الصورة مع منتقي ألوان وعينات — ألوان الفيديو داخل الكانفاس حرّة وألوان إطار التطبيق emerald/teal/amber/rose حصراً).
+- **`SceneOrderPanel.tsx` (جديد، 206 سطراً):** ترتيب المشاهد «مين قبل مين» بـ ▲/▼ + سحب وإفلات HTML5 + إضافة/تكرار/حذف + تعديل مدة كل مشهد بالثانية (يغيّر `durationInFrames` نفسه — متزامن تماماً مع `@xzdarcy/react-timeline-editor`) + موسيقى من `media/music/` أو رفع + شريط مستوى الصوت (Auto-Ducking) + بطاقة نسخة التصدير باسمها ومسارها وزر تحميلها.
+- **`GenericAdReel.tsx` (توافق خلفي 100%):** مشهد المحرر يكتسب حقولاً اختيارية (`narration/text/subtext/effect/data/image/bgStyle/transitionSec` + انتقالات slide-left|slide-right|wipe) · `AdImageElement` يدعم `mediaKind:'video'` عبر `<OffthreadVideo muted>` + `motion`/`zoom` بنفس رياضيات `mediaTransform` · `AdTextElement` يدعم `stroke` — وطبقة **`EditorEffectLayer.tsx` (جديد، 77 سطراً)** ترسم أي مؤثر من السجل فوق الخلفية وتحت العناصر (المؤثرات الرسومية بلا بيانات حقيقية تعرض رسالة صدق عربية — Rule 27).
+- **`backend/server.py`:** **`POST /api/pipeline/editor-tts`** يأخذ نصوص المشاهد + `voice_file` من `media/voices/` (حل آمن بلا اجتياز مسارات — رفض 422 صادق عند غياب النص)، يفرّغ الـ LLM عبر `VRAMBaton` ثم `synthesize_scene_aligned_audio` (صوت لكل مشهد + مدد فعلية بالميللي ثانية + معايرة Auto-Ducking + ترجمات متطابقة) ويعيد رابط الصوت ومدد المشاهد — **مع حماية symlink `.venv-gpu` (لا `.resolve()`)** · نسخ الفيديو النهائي تلقائياً إلى **`media/export/<timestamp>_editor.mp4`** في مسار `editor-render` (فشل النسخ لا يُسقط الرندر — موثّق بصراحة) + مجرى تحميل `/api/editor-exports` + تجهيز ملفات مكتبة التسويق (`media/music`) للرندر.
+- **`StudioEditor.tsx`:** يركّب الألواح الثلاثة الجديدة + معالجات النسب 0–100% ↔ بكسل اللوحة 1080×1920 + تتبع مهمة editor-tts (تحديث مدد المشاهد من الصوت الفعلي + تحميل الصوت على المعاينة فوراً) + `doc.voiceoverUrl` جديد يصل المعاينة والرندر بنفس المصدر.
+
+### المخرج 8.4 — زر الجسر الذهبي من «مدير التسويق» إلى «المحرر اليدوي»
+- **`content-factory-storyboard.ts`:** `buildEditorDocFromDirectorPack` يحوّل مشاهد المخرج (beat/tts_text/screen_text/subtext_ar) إلى مستند محرر — النصوص منسوخة حرفياً ونص النطق `narration = tts_text` (Rule 27).
+- **`MasterpieceDirectorPanel.tsx`:** زر **«✏️ افتح الفكرة في المحرر اليدوي»** في بطاقة المراجعة السريعة وبطاقة النتيجة الجاهزة، ينتقل فوراً لتبويب المحرر محمّلاً بكل المشاهد · التمرير عبر `page.tsx` → `MarketingDirectorHub.tsx` (`onOpenInEditor`).
+
+### التحقق (تشغيل فعلي)
+- `scripts/test_wave8_editor_smoke.py` = **93/93**: تحليل Zod حقيقي (tsc يجمع + node يشغّل) للمشهد الجديد بكامل الحقول الست والمشهد القديم بنمط Wave 3 (توافق خلفي 100%) + رفض `xPct=500` · **TestClient حقيقي**: HTTP 422 فعلي لنصوص فارغة ورفض اجتياز مسارات ملف الصوت · حماية symlink `.venv-gpu` · كل مكوّنات Wave 8 وميزاتها · نسخ media/export · صفر `/home/` وأسرار وindigo/violet/purple في الواجهة · **بقاء كل مؤثرات السجل الأساسية (24) بلا حذف أو ازدواج**.
+- `bun run check:all` = **0 أخطاء** (`py_compile` + `remotion-engine tsc` + `studio-ui tsc`) · `bun run build` = **نجاح كامل**.
+- حدود صادقة: الرندر الحي يتطلب جهاز المالك (`.venv-gpu` + chromium المحلي) — بنية `editor-tts` والتصدير كاملة وحراسات الغياب تعرض أسباب النقص بدل ادعاء.
+
+---
+
+## Wave 7.5 — حزمة الستايلات المصرية الأربعة + منع التكرار البصري (التسليم السابق)
 
 ### المخرج 7.5.1 — حزمة الستايلات الأربعة في `core/render/styles/` (SRP — ملف مستقل لكل ستايل)
 - **`core/render/styles/__init__.py` (72 سطراً):** سجل `VISUAL_STYLES` الرسمي (الستايلات الأربعة بتسمية ووصف عربي لكل واحد) + `resolve_style()` نقطة التوجيه الوحيدة (المجهول/الفارغ يسقط إلى `agency_kinetic` بصدق) + `style_label_ar()`.

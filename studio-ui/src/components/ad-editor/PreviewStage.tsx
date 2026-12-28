@@ -46,6 +46,10 @@ interface PreviewStageProps {
   selectedElement: AdElement | null;
   onElementDrag: (patch: { x?: number; y?: number }) => void;
   onElementResize: (patch: { width?: number; height?: number }) => void;
+  /** Wave 8 — طبقة التحرير على الكانفاس (InteractiveCanvasOverlay) تُركب فوق المشغّل */
+  overlay?: React.ReactNode;
+  /** Wave 8 — إخفاء صندوق التحديد القديم عند تفعيل وضع التحرير على الكانفاس (منع ازدواج السحب) */
+  hideSelectionBox?: boolean;
 }
 
 export function PreviewStage(p: PreviewStageProps) {
@@ -209,8 +213,9 @@ export function PreviewStage(p: PreviewStageProps) {
                 }}>منطقة واجهة المنصة</span>
               </div>
             )}
-            {/* طبقة العنصر المحدد — سحب للتحريك + مقبض زاوية */}
-            {sel && (
+            {/* طبقة العنصر المحدد — سحب للتحريك + مقبض زاوية
+                (تُخفى عند تفعيل وضع التحرير على الكانفاس — Wave 8) */}
+            {sel && !p.hideSelectionBox && (
               <div
                 ref={dragBoxRef}
                 className="absolute cursor-move border-2 border-teal-400/90 rounded-sm"
@@ -238,6 +243,8 @@ export function PreviewStage(p: PreviewStageProps) {
                 </span>
               </div>
             )}
+            {/* Wave 8 — طبقة التحرير المباشر على الكانفاس (تحديد/سحب/تكبير + أزرار سريعة) */}
+            {p.overlay}
           </div>
         </div>
       </div>

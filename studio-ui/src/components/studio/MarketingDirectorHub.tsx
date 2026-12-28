@@ -15,6 +15,7 @@ import {
 import { toast } from 'sonner';
 import type { CampaignItem, MarketingController } from '@/lib/use-marketing';
 import type { LiveConsoleController } from '@/lib/use-live-console';
+import type { AdProjectDoc } from '@/lib/ad-project';
 import { MasterpieceDirectorPanel } from '@/components/studio/MasterpieceDirectorPanel';
 import { CampaignStyleBar } from '@/components/studio/CampaignStyleBar';
 import { PublishKitCard } from '@/components/studio/PublishKitCard';
@@ -64,9 +65,11 @@ function ProjectCard({ title, icon, online, stats, missing, accent }: {
   );
 }
 
-export function MarketingDirectorHub({ c, consoleCtl }: {
+export function MarketingDirectorHub({ c, consoleCtl, onOpenInEditor }: {
   c: MarketingController;
   consoleCtl?: LiveConsoleController; // Wave 5 — الكونسول الحي (يفتح مع الطابور تلقائياً)
+  /** Wave 8 — زر الجسر: فتح فكرة المخرج في المحرر اليدوي */
+  onOpenInEditor?: (doc: AdProjectDoc) => void;
 }) {
   const [filter, setFilter] = useState<Filter>('all');
   const [openItemId, setOpenItemId] = useState<string>('');
@@ -86,7 +89,7 @@ export function MarketingDirectorHub({ c, consoleCtl }: {
   return (
     <div className="space-y-4">
       {/* Wave 6 — غرفة الفيديو المتقن (وضع الوكالة المصرية) أعلى التبويب */}
-      <MasterpieceDirectorPanel c={c} consoleCtl={consoleCtl} />
+      <MasterpieceDirectorPanel c={c} consoleCtl={consoleCtl} onOpenInEditor={onOpenInEditor} />
 
       {/* بطاقتا المشروعين + مولّد الحملة */}
       <section className="grid gap-3 lg:grid-cols-3">

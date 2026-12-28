@@ -18,6 +18,7 @@ import { toast } from 'sonner';
 import { trackJob, type JobEvent } from '@/lib/use-studio-pipeline';
 import type { LiveConsoleController } from '@/lib/use-live-console';
 import type { MarketingController, VisualStyleId } from '@/lib/use-marketing';
+import { buildEditorDocFromDirectorPack, type DirectorSceneLite } from '@/lib/content-factory-storyboard';
 import { cn } from '@/lib/utils';
 import { VisualStyleSwitcher, styleLabelAr } from './CampaignStyleBar';
 
@@ -54,9 +55,11 @@ async function api<T>(url: string, init?: RequestInit): Promise<T> {
   return body as T;
 }
 
-export function MasterpieceDirectorPanel({ c, consoleCtl }: {
+export function MasterpieceDirectorPanel({ c, consoleCtl, onOpenInEditor }: {
   c: MarketingController;
   consoleCtl?: LiveConsoleController;
+  /** Wave 8 — زر الجسر: فتح الفكرة في المحرر اليدوي بكل مشاهدتها ونصوصها */
+  onOpenInEditor?: (doc: import('@/lib/ad-project').AdProjectDoc) => void;
 }) {
   const [brand, setBrand] = useState<'glm' | 'm2y'>('glm');
   const [llmMode, setLlmMode] = useState<'quality' | 'fast' | 'deterministic'>('quality');
@@ -221,6 +224,14 @@ export function MasterpieceDirectorPanel({ c, consoleCtl }: {
       .catch(() => toast.error('المتصفح منع النسخ'));
   }, []);
 
+  // ── Wave 8 — زر الجسر الذهبي إلى المحرر اليدوي ──
+  const openInEditorFrom = useCallback((scenes: DirectorSceneLite[] | undefined, title: string) => {
+    if (!scenes || !scenes.length) { toast.error('لا مشاهد لفتحها في المحرر بعد'); return; }
+    const doc = buildEditorDocFromDirectorPack({ title, scenes });
+    onOpenInEditor?.(doc);
+    toast.success(`فُتحت الفكرة في المحرر اليدوي — ${scenes.length} مشهد جاهز للتحرير`);
+  }, [onOpenInEditor]);
+
   const score = awaiting?.critic_score?.score ?? result?.critic_score?.score;
   const activeKit = kit[platformTab] || {};
   const chosenStyleLabel = result?.visual_style_label_ar
@@ -336,6 +347,11 @@ export function MasterpieceDirectorPanel({ c, consoleCtl }: {
             className="flex w-full items-center justify-center gap-2 rounded-lg bg-emerald-600/90 px-4 py-2.5 text-sm font-black text-white hover:bg-emerald-500 disabled:opacity-50">
             <CheckCheck className="h-4 w-4" /> {busy ? 'الصوت والريندر جاريان…' : 'موافق — كمّل صوت وريندر'}
           </button>
+          {/* Wave 8 — زر الجسر الذهبي: افتح الفكرة في المحرر اليدوي */}
+          <button type="button" onClick={() => openInEditorFrom(awaiting.scenes, awaiting.brief || 'فكرة من مدير التسويق')}
+            className="flex w-full items-center justify-center gap-2 rounded-lg border border-teal-700/70 bg-teal-600/10 px-4 py-2 text-xs font-black text-teal-200 hover:bg-teal-600/20">
+            ✏️ افتح الفكرة في المحرر اليدوي — عدّل الكلام والصور والأماكن بنفسك
+          </button>
         </section>
       )}
 
@@ -379,6 +395,11 @@ export function MasterpieceDirectorPanel({ c, consoleCtl }: {
             className="rounded-lg bg-amber-600/90 px-3 py-1.5 text-[11px] font-black text-white hover:bg-amber-500">
             📦 تحميل باقة النشر (ZIP للموبايل)
           </a>
+          {/* Wave 8 — زر الجسر الذهبي على بطاقة النتيجة الجاهزة */}
+          <button type="button" onClick={() => openInEditorFrom(result.scenes, result.brief || 'الفيديو المتقن')}
+            className="flex w-full items-center justify-center gap-2 rounded-lg border border-teal-700/70 bg-teal-600/10 px-4 py-2 text-xs font-black text-teal-200 hover:bg-teal-600/20">
+            ✏️ افتح الفكرة في المحرر اليدوي — عدّل المشاهد والانتقالات ثم صدّر
+          </button>
         </section>
       )}
 

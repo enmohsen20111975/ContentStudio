@@ -96,7 +96,8 @@ export default function StudioPage() {
 
   const main = useMemo(() => {
     if (tab === 'marketing') {
-      return <MarketingDirectorHub c={marketing} consoleCtl={liveConsole} />;
+      // Wave 8 — زر الجسر الذهبي: «افتح الفكرة في المحرر اليدوي» من غرفة المخرج
+      return <MarketingDirectorHub c={marketing} consoleCtl={liveConsole} onOpenInEditor={openInEditor} />;
     }
     if (tab === 'editor') {
       return <StudioEditor doc={editorDoc} onDocChange={onEditorDocChange} />;

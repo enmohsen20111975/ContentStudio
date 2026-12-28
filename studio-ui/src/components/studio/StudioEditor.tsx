@@ -18,7 +18,7 @@ import { cn } from '@/lib/utils';
 import {
   AD_CANVAS, buildGenericAdProps, createImageElement, createScene, createSketchElement,
   createTextElement, createWhiteboardScene, docTotalFrames, newId,
-  type AdElement, type AdProjectDoc, type AdScene, type AdTextElement, type SketchShape,
+  type AdElement, type AdImageElement, type AdProjectDoc, type AdScene, type AdTextElement, type SketchShape,
 } from '@/lib/ad-project';
 import { docToTimelineData, FPS, ROW_TEXT, ROW_VIDEO } from '@/lib/ad-editor-timeline';
 import { AssetRail } from '@/components/ad-editor/AssetRail';
@@ -27,6 +27,10 @@ import { TimelinePanel } from '@/components/ad-editor/TimelinePanel';
 import { InspectorPanel } from '@/components/ad-editor/InspectorPanel';
 import { PipelinePanel } from '@/components/ad-editor/PipelinePanel';
 import type { AssetItem, InspectorTab, RailTab, RenderResult, StudioSelection } from '@/components/ad-editor/types';
+import { InteractiveCanvasOverlay, type CanvasQuickAction, type ElementPctPatch } from './InteractiveCanvasOverlay';
+import { SceneVisualInspector } from './SceneVisualInspector';
+import { SceneOrderPanel, type MusicLibraryItem } from './SceneOrderPanel';
+import { trackJob, type JobEvent } from '@/lib/use-studio-pipeline';
 
 const MAX_HISTORY = 60;
 
@@ -57,6 +61,14 @@ export function StudioEditor({ doc, onDocChange }: StudioEditorProps) {
   const [renderResult, setRenderResult] = useState<RenderResult | null>(null);
   const [renderError, setRenderError] = useState<string | null>(null);
   const [renderLog, setRenderLog] = useState<JobEventLite[]>([]);
+  // ── Wave 8 — التحرير على الكانفاس + صوت المحرر + مكتبة الموسيقى ──
+  const [canvasEdit, setCanvasEdit] = useState(false);
+  const [ttsBusy, setTtsBusy] = useState(false);
+  const [ttsVoice, setTtsVoice] = useState('default_egy.mp3');
+  const [voiceItems, setVoiceItems] = useState<string[]>([]);
+  const [musicItems, setMusicItems] = useState<MusicLibraryItem[]>([]);
+  const [musicLoading, setMusicLoading] = useState(false);
+  const [uploadingMedia, setUploadingMedia] = useState(false);
 
   const playerRef = useRef<PlayerRef | null>(null);
   const timelineRef = useRef<TimelineState | null>(null);
@@ -245,6 +257,46 @@ export function StudioEditor({ doc, onDocChange }: StudioEditorProps) {
       }),
     });
     setSelection((st) => ({ ...st, elIdx: target }));
+  }, [applyDoc]);
+
+  // ── Wave 8 — ترتيب المشاهد ومددّها (مين قبل مين — متزامنة مع خط الزمن) ──
+
+  const moveScene = useCallback((from: number, to: number) => {
+    const scenes = docRef.current.scenes;
+    if (from === to || from < 0 || to < 0 || from >= scenes.length || to >= scenes.length) return;
+    const next = [...scenes];
+    const [moved] = next.splice(from, 1);
+    next.splice(to, 0, moved);
+    applyDoc({ ...docRef.current, scenes: next });
+    setSelection({ sceneIdx: to, elIdx: null });
+  }, [applyDoc]);
+
+  const updateSceneDuration = useCallback((idx: number, durationFrames: number) => {
+    applyDoc({
+      ...docRef.current,
+      scenes: docRef.current.scenes.map((s, i) => (i === idx ? { ...s, durationInFrames: Math.max(10, durationFrames) } : s)),
+    });
+  }, [applyDoc]);
+
+  const duplicateSceneAt = useCallback((idx: number) => {
+    const target = docRef.current.scenes[idx];
+    if (!target) return;
+    const copy: AdScene = {
+      ...target,
+      id: newId(`${target.id}copy`),
+      elements: target.elements.map((el) => ({ ...el })),
+    };
+    const scenesNext = [...docRef.current.scenes];
+    scenesNext.splice(idx + 1, 0, copy);
+    applyDoc({ ...docRef.current, scenes: scenesNext });
+    setSelection({ sceneIdx: idx + 1, elIdx: null });
+    toast.success('تم تكرار المشهد');
+  }, [applyDoc]);
+
+  const deleteSceneAt = useCallback((idx: number) => {
+    if (docRef.current.scenes.length <= 1) { toast.warning('لا يمكن حذف آخر مشهد'); return; }
+    applyDoc({ ...docRef.current, scenes: docRef.current.scenes.filter((_, i) => i !== idx) });
+    setSelection({ sceneIdx: Math.max(0, idx - 1), elIdx: null });
   }, [applyDoc]);
 
   // ── مشاهد: تقسيم/تكرار/حذف/مدد ────────────────────────────────────────
@@ -470,6 +522,215 @@ export function StudioEditor({ doc, onDocChange }: StudioEditorProps) {
     toast.success('أُضيفت صورة جديدة للمشهد');
   }, [addElement, updateElement]);
 
+  // ── Wave 8 — التحرير المباشر على الكانفاس (نسب 0–100% → بكسل اللوحة) ──
+
+  /** يلتزم نسب العنصر (xPct/yPct/widthPct/heightPct/fontSize) على مشهد المحرر الحقيقي. */
+  const applyCanvasCommit = useCallback((elIdx: number, patch: ElementPctPatch) => {
+    const sel = selectionRef.current;
+    const scene = docRef.current.scenes[sel.sceneIdx];
+    const el = scene?.elements[elIdx];
+    if (!scene || !el) return;
+    const px: Partial<AdElement> = {};
+    if (patch.xPct != null) px.x = Math.round((patch.xPct / 100) * AD_CANVAS.width);
+    if (patch.yPct != null) px.y = Math.round((patch.yPct / 100) * AD_CANVAS.height);
+    if (patch.widthPct != null) px.width = Math.round((patch.widthPct / 100) * AD_CANVAS.width);
+    if (patch.heightPct != null && 'height' in el) {
+      (px as { height?: number }).height = Math.round((patch.heightPct / 100) * AD_CANVAS.height);
+    }
+    if (patch.fontSize != null && el.type === 'text') {
+      (px as Partial<AdTextElement>).fontSize = patch.fontSize;
+    }
+    applyDoc({
+      ...docRef.current,
+      scenes: docRef.current.scenes.map((s, i) =>
+        i !== sel.sceneIdx ? s : {
+          ...s,
+          elements: s.elements.map((e, j) => (j === elIdx ? ({ ...e, ...px } as AdElement) : e)),
+        },
+      ),
+    });
+    setSelection((st) => ({ ...st, elIdx }));
+  }, [applyDoc]);
+
+  /** الأزرار السريعة فوق الكانفاس — حسابات بكسل مباشرة على العنصر المحدد. */
+  const applyQuickAction = useCallback((action: CanvasQuickAction) => {
+    const sel = selectionRef.current;
+    const scene = docRef.current.scenes[sel.sceneIdx];
+    const el = sel.elIdx != null ? scene?.elements[sel.elIdx] : null;
+    if (!scene || !el) { toast.warning('حدد عنصراً على الكانفاس أولاً'); return; }
+    const w = ('width' in el && el.width) || 920;
+    const h = ('height' in el && el.height) || (el.type === 'text' ? 100 : 700);
+    const px: Partial<AdElement> = {};
+    switch (action) {
+      case 'center-x':
+        px.x = Math.round((AD_CANVAS.width - w) / 2);
+        break;
+      case 'fill-media':
+        if (el.type !== 'image') { toast.warning('ملء الشاشة للصور/الفيديو فقط'); return; }
+        (px as Partial<AdImageElement>).x = 0;
+        (px as Partial<AdImageElement>).y = 0;
+        (px as Partial<AdImageElement>).width = AD_CANVAS.width;
+        (px as Partial<AdImageElement>).height = AD_CANVAS.height;
+        (px as Partial<AdImageElement>).fit = 'cover';
+        break;
+      case 'text-top':
+        if (el.type !== 'text') { toast.warning('الموضع الرأسي للنصوص فقط'); return; }
+        px.y = 160;
+        break;
+      case 'text-middle':
+        if (el.type !== 'text') { toast.warning('الموضع الرأسي للنصوص فقط'); return; }
+        px.y = Math.round((AD_CANVAS.height - h) / 2);
+        break;
+      case 'text-bottom':
+        if (el.type !== 'text') { toast.warning('الموضع الرأسي للنصوص فقط'); return; }
+        px.y = AD_CANVAS.height - 400 - h;
+        break;
+      case 'reset-layout':
+        if (el.type === 'text') { Object.assign(px, { x: 80, y: 400, width: 920, fontSize: 56 }); }
+        else if (el.type === 'image') { Object.assign(px, { x: 190, y: 500, width: 700, height: 700 }); }
+        else { Object.assign(px, { x: 240, y: 600, width: 420, height: 220 }); }
+        break;
+    }
+    updateElement(px);
+    toast.success('تم تطبيق الإجراء على العنصر');
+  }, [updateElement]);
+
+  /** رفع صورة/فيديو للمشهد من التبويب الثاني في المفتش البصري. */
+  const onUploadSceneMedia = useCallback(async (f: File): Promise<string | null> => {
+    setUploadingMedia(true);
+    try {
+      const form = new FormData();
+      form.append('file', f);
+      const r = await fetch('/api/backend/assets/upload', { method: 'POST', body: form });
+      const body = await r.json().catch(() => null);
+      if (!r.ok) throw new Error(body?.detail || `فشل الرفع (HTTP ${r.status})`);
+      const src = String(body.src || '');
+      const isVideo = f.type.startsWith('video/');
+      const sel = selectionRef.current;
+      const scene = docRef.current.scenes[sel.sceneIdx];
+      const curEl = sel.elIdx != null ? scene?.elements[sel.elIdx] : null;
+      if (scene && curEl && curEl.type === 'image') {
+        updateElement({ src, mediaKind: isVideo ? 'video' : 'image' } as Partial<AdElement>);
+      } else if (scene) {
+        const elIdx = scene.elements.length;
+        applyDoc({
+          ...docRef.current,
+          scenes: docRef.current.scenes.map((s, i) => (i !== sel.sceneIdx ? s : {
+            ...s,
+            elements: [...s.elements, createImageElement({ src, mediaKind: isVideo ? 'video' : 'image' })],
+          })),
+        });
+        setSelection({ sceneIdx: sel.sceneIdx, elIdx });
+      }
+      toast.success(isVideo ? 'أُضيف الفيديو للمشهد' : 'أُضيفت الصورة للمشهد');
+      refreshAssets();
+      return src;
+    } catch (e) {
+      toast.error((e as Error).message);
+      return null;
+    } finally {
+      setUploadingMedia(false);
+    }
+  }, [applyDoc, refreshAssets, updateElement]);
+
+  // ── Wave 8 — مكتبة الأصوات والموسيقى (media/voices + media/music) ──
+
+  const refreshLibraryMedia = useCallback(() => {
+    setMusicLoading(true);
+    fetch('/api/backend/marketing/library')
+      .then((r) => r.json())
+      .then((d: Record<string, Array<{ name: string; url: string }>>) => {
+        setMusicItems((d?.music || []).map((m) => ({ name: m.name, url: m.url })));
+        setVoiceItems((d?.voices || []).map((v) => v.name));
+      })
+      .catch(() => { /* بروكسي الخلفية غير متاح — تعرض القوائم فارغة */ })
+      .finally(() => setMusicLoading(false));
+  }, []);
+  useEffect(() => { refreshLibraryMedia(); }, [refreshLibraryMedia]);
+
+  const onUploadMusic = useCallback(async (f: File) => {
+    try {
+      const form = new FormData();
+      form.append('file', f);
+      const r = await fetch('/api/backend/assets/upload', { method: 'POST', body: form });
+      const body = await r.json().catch(() => null);
+      if (!r.ok) throw new Error(body?.detail || `فشل الرفع (HTTP ${r.status})`);
+      setMusicSrc(String(body.src));
+      toast.success('أُضيفت الموسيقى للمشروع');
+      refreshAssets();
+    } catch (e) {
+      toast.error((e as Error).message);
+    }
+  }, [refreshAssets, setMusicSrc]);
+
+  const onSetMusic = useCallback((src: string | null) => {
+    if (src) setMusicSrc(src);
+    else applyDoc({ ...docRef.current, music: null });
+  }, [applyDoc, setMusicSrc]);
+
+  const onUpdateMusicVolume = useCallback((volume: number) => {
+    const m = docRef.current.music;
+    if (!m) { toast.warning('اختر ملف موسيقى أولاً'); return; }
+    applyDoc({ ...docRef.current, music: { ...m, volume: Math.min(0.25, Math.max(0, volume)) } });
+  }, [applyDoc]);
+
+  // ── Wave 8 — زر الصوت المصري المتزامن (editor-tts عبر عصا الـ VRAM) ──
+
+  const onGenerateTts = useCallback(() => {
+    const scenes = docRef.current.scenes;
+    const texts = scenes.map((s) => {
+      if (s.narration && s.narration.trim()) return s.narration.trim();
+      const t = s.elements.find((el) => el.type === 'text');
+      return t && 'text' in t ? t.text.trim() : '';
+    });
+    if (!texts.some((t) => t)) {
+      toast.error('لا نص — اكتب نص النطق أو نص المشهد أولاً');
+      return;
+    }
+    setTtsBusy(true);
+    fetch('/api/backend/pipeline/editor-tts', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ texts, voice_file: ttsVoice || undefined, voice_engine: 'habibi_clone' }),
+    })
+      .then(async (r) => {
+        if (!r.ok) {
+          const body = await r.json().catch(() => null);
+          throw new Error(body?.detail || `فشل بدء مهمة الصوت (HTTP ${r.status})`);
+        }
+        return r.json() as Promise<{ job_id: string }>;
+      })
+      .then(({ job_id }) => trackJob(job_id, 'editor-tts', (ev: JobEvent) => {
+        if (ev.message_ar) setRenderLog((logs) => [...logs.slice(-120), { type: ev.type, message_ar: ev.message_ar, pct: ev.pct }]);
+      }))
+      .then((job) => {
+        if (job.status !== 'done' || !job.result) {
+          throw new Error(job.error || 'فشل توليد الصوت فعلياً — راجع السجل');
+        }
+        const res = job.result as {
+          audio_url?: string;
+          scenes?: Array<{ index: number; duration_ms: number }>;
+          total_duration_sec?: number;
+          mastering_mode?: string;
+        };
+        const durations = res.scenes || [];
+        applyDoc({
+          ...docRef.current,
+          voiceoverUrl: res.audio_url || docRef.current.voiceoverUrl,
+          scenes: docRef.current.scenes.map((s, i) => {
+            const hit = durations.find((d) => d.index === i + 1);
+            // المدة الفعلية من الصوت بالميللي ثانية — تُحدّث خط الزمن فوراً
+            return hit && hit.duration_ms > 0
+              ? { ...s, durationInFrames: Math.max(10, Math.round((hit.duration_ms / 1000) * FPS)) }
+              : s;
+          }),
+        });
+        toast.success(`الصوت المصري المتزامن جاهز — ${durations.length} مشهد · ${res.total_duration_sec?.toFixed(1) ?? '?'} ث`);
+      })
+      .catch((e: Error) => toast.error(e.message))
+      .finally(() => setTtsBusy(false));
+  }, [applyDoc, ttsVoice]);
+
   // ── الرندر عبر خط الإنتاج (job + SSE) ─────────────────────────────────
 
   const onRender = useCallback((mode: 'video' | 'still' | 'draft') => {
@@ -508,7 +769,14 @@ export function StudioEditor({ doc, onDocChange }: StudioEditorProps) {
         es.onerror = () => { es.close(); reject(new Error('انقطع سجل المهمة (SSE)')); };
       }))
       .then((result) => {
-        setRenderResult(result);
+        // Wave 8 — نسخة media/export: تحويل رابط الخلفية إلى بروكسي الواجهة للتحميل المباشر
+        const mapped: RenderResult = { ...result };
+        if (result.export_url) {
+          mapped.export_download_url = result.export_url.startsWith('/api/')
+            ? `/api/backend${result.export_url.slice(4)}`
+            : result.export_url;
+        }
+        setRenderResult(mapped);
         toast.success(mode === 'still' ? 'الصورة جاهزة' : mode === 'draft' ? 'المسودة الصامتة جاهزة' : 'الفيديو النهائي جاهز');
       })
       .catch((e) => {
@@ -579,6 +847,19 @@ export function StudioEditor({ doc, onDocChange }: StudioEditorProps) {
             selectedElement={selectedElement}
             onElementDrag={onElementDrag}
             onElementResize={onElementResizeCanvas}
+            // Wave 8 — طبقة التحرير المباشر على الكانفاس فوق المشغّل
+            overlay={(
+              <InteractiveCanvasOverlay
+                scene={scene ?? null}
+                enabled={canvasEdit}
+                onToggleEnabled={() => setCanvasEdit((v) => !v)}
+                selectedElIdx={selection.elIdx}
+                onSelect={(elIdx) => setSelection((st) => ({ ...st, elIdx }))}
+                onCommit={applyCanvasCommit}
+                onQuickAction={applyQuickAction}
+              />
+            )}
+            hideSelectionBox={canvasEdit}
           />
         </div>
 
@@ -607,6 +888,33 @@ export function StudioEditor({ doc, onDocChange }: StudioEditorProps) {
         </div>
       </div>
 
+      {/* Wave 8 — لوحة الخصائص البصرية الكاملة للمشهد (نص/صوت · وسائط/حركة · مؤثرات/انتقالات/خلفية) */}
+      <SceneVisualInspector
+        doc={doc}
+        sceneIdx={sceneIdxSafe}
+        selectedElIdx={selection.elIdx}
+        onUpdateElement={(elIdx, patch) => {
+          applyDoc({
+            ...docRef.current,
+            scenes: docRef.current.scenes.map((s, i) =>
+              i !== sceneIdxSafe ? s : {
+                ...s,
+                elements: s.elements.map((e, j) => (j === elIdx ? ({ ...e, ...patch } as AdElement) : e)),
+              },
+            ),
+          });
+        }}
+        onUpdateScene={updateScene}
+        onAddElement={addElement}
+        onUploadSceneMedia={onUploadSceneMedia}
+        uploadingMedia={uploadingMedia}
+        voices={voiceItems}
+        ttsVoice={ttsVoice}
+        onTtsVoiceChange={setTtsVoice}
+        onGenerateTts={onGenerateTts}
+        ttsBusy={ttsBusy}
+      />
+
       {/* خط الزمن */}
       <div className="rounded-xl border border-zinc-800 bg-[#101012] p-3">
         <TimelinePanel
@@ -632,6 +940,25 @@ export function StudioEditor({ doc, onDocChange }: StudioEditorProps) {
           hasVideoSelection={hasVideoSelection}
         />
       </div>
+
+      {/* Wave 8 — ترتيب المشاهد «مين قبل مين» + الموسيقى + نسخة media/export */}
+      <SceneOrderPanel
+        doc={doc}
+        selectedSceneIdx={sceneIdxSafe}
+        onSelectScene={(idx) => { setSelection({ sceneIdx: idx, elIdx: null }); setInspectorTab('scene'); }}
+        onMoveScene={moveScene}
+        onDuplicateScene={duplicateSceneAt}
+        onDeleteScene={deleteSceneAt}
+        onUpdateSceneDuration={updateSceneDuration}
+        onAddScene={onAddScene}
+        musicItems={musicItems}
+        musicLoading={musicLoading}
+        onRefreshMusic={refreshLibraryMedia}
+        onUploadMusic={onUploadMusic}
+        onSetMusic={onSetMusic}
+        onUpdateMusicVolume={onUpdateMusicVolume}
+        renderResult={renderResult}
+      />
 
       {/* خط الإنتاج (السكربت + الرندر) */}
       <PipelinePanel

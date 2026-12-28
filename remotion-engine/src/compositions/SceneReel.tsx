@@ -20,9 +20,13 @@ import {
   useCurrentFrame, useVideoConfig,
 } from 'remotion';
 import { resolveEffectComponent } from '../effects';
+import { buildEffectProps, IMAGE_EFFECTS } from '../effects/props';
 import { resolvePalette, type Palette } from '../presets/colors';
 import { FONTS } from '../presets/fonts';
 import { KaraokeCaptions } from '../components/KaraokeCaptions';
+import {
+  SceneBackgroundLayer, SceneMediaLayer, SceneTextLayer, SceneTransitionIn,
+} from '../components/SceneVisualLayer';
 import {
   DEFAULT_EFFECT_BY_TYPE, type SceneEffect, type SceneReelSettings, type SceneTransition,
   type UnifiedScene,
@@ -129,75 +133,7 @@ function resolveImg(src?: string): string | undefined {
   return staticFile(src);
 }
 
-/**
- * يبني props كل تأثير من محتوى المشهد (نص/بيانات/صورة) + لوحة الألوان.
- * كل القيم من المشهد الحقيقي — لا افتراضات دعائية هنا (الافتراضيات
- * الديمو داخل كل تأثير للمعاينة في الاستوديو فقط).
- */
-function buildEffectProps(scene: UnifiedScene, effect: SceneEffect, pal: Palette): Record<string, unknown> {
-  const data = (scene.data ?? []).map((d) => ({ label: d.label, value: d.value, color: d.color }));
-  const theme = { accentColor: pal.accent, textColor: pal.text, bgColor: pal.bg };
-  switch (effect) {
-    case 'line-chart':      return { data, title: scene.text, ...theme };
-    case 'area-chart':      return { data, title: scene.text, ...theme };
-    case 'donut-chart':     return { segments: data, title: scene.text, ...theme };
-    case 'progress-bars':   return { items: data, title: scene.text, ...theme };
-    case 'stat-counter':
-      return { value: data[0]?.value ?? 0, label: scene.text, changeCaption: scene.subtext, ...theme };
-    case 'comparison-chart':
-      return {
-        title: scene.text,
-        beforeLabel: data[0]?.label, beforeValue: data[0]?.value,
-        afterLabel: data[1]?.label, afterValue: data[1]?.value,
-        ...theme,
-      };
-    case 'ken-burns':       return { imageUrl: scene.image };
-    case 'parallax-pan':    return { imageUrl: scene.image };
-    case 'zoom-pulse':      return { imageUrl: scene.image };
-    case 'screenshot-frame':
-      return {
-        imageUrl: scene.image,
-        text: scene.text,
-        subtext: scene.subtext,
-        accent: pal.accent,
-        background: pal.bg,
-      };
-    case 'whiteboard-reveal':
-      return {
-        paths: scene.paths,
-        caption: scene.text,
-        captionSub: scene.subtext,
-        inkColor: '#e5e7eb',
-        accentColor: pal.accent,
-        bgColor: pal.bg,
-      };
-    case 'screen-studio':
-      return {
-        imageUrl: scene.image,
-        title: scene.text,
-        subtext: scene.subtext,
-        accent: pal.accent,
-        background: pal.bg,
-        focus: scene.focus,
-      };
-    case 'typewriter-subtitle': return { text: scene.text };
-    case 'text-highlight':  return { text: scene.text };
-    case 'glitch-text':     return { text: scene.text };
-    case 'animated-list':   return { items: data.map((d) => ({ label: d.label, color: d.color })) };
-    case 'camera-shake':    return { fallbackTitle: scene.text, fallbackSubtext: scene.subtext, ...theme };
-    case 'lower-third':     return { name: scene.text, role: scene.subtext, accentColor: pal.accent, textColor: pal.text };
-    case 'end-card':        return { title: scene.text, ctaText: scene.subtext, accentColor: pal.accent, textColor: pal.text, bgColor: pal.bg };
-    case 'subscribe-reminder': return { accentColor: pal.accent };
-    case 'quote-card':      return { quote: scene.text, author: scene.subtext, accentColor: pal.accent, textColor: pal.text, bgColor: pal.bg };
-    // الانتقالات: تُعرض في الاستوديو كمشاهد مستقلة — الربط بين المشاهد لاحقاً.
-    case 'cross-dissolve':  return { enterTitle: scene.text, accentColor: pal.accent };
-    case 'clock-wipe':      return { enterTitle: scene.text, accentColor: pal.accent };
-    case 'slide-wipe':      return { enterTitle: scene.text, accentColor: pal.accent };
-    default: return { ...theme };
-  }
-}
-
-const IMAGE_EFFECTS: ReadonlySet<string> = new Set(['ken-burns', 'parallax-pan', 'zoom-pulse', 'screenshot-frame', 'screen-studio']);
+// buildEffectProps + IMAGE_EFFECTS انتقلا إلى effects/props.ts (المصدر الوحيد — Rule 28)
 
 const CL = { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' } as const;
 
@@ -234,10 +170,10 @@ const SceneTransition: React.FC<{ kind: SceneTransition; children: React.ReactNo
   );
 };
 
-/** مشهد واحد: التأثير + طبقة شارة المصدر فوق الصور + نص علوي للصور. */
+/** مشهد واحد: التأثير + طبقات التخطيط الحر (Wave 8) + شارة المصدر + نص الصور. */
 const SceneRenderer: React.FC<{
-  scene: UnifiedScene; pal: Palette; fontStack: string;
-}> = ({ scene, pal, fontStack }) => {
+  scene: UnifiedScene; pal: Palette; fontStack: string; sceneFrames: number;
+}> = ({ scene, pal, fontStack, sceneFrames }) => {
   const { width, height } = useVideoConfig();
   const layout = getAspectLayout(width, height);
   const effectId: SceneEffect = scene.effect ?? DEFAULT_EFFECT_BY_TYPE[scene.type];
@@ -253,11 +189,27 @@ const SceneRenderer: React.FC<{
   const EffectComponent = meta.component;
   const props = buildEffectProps(scene, effectId, pal);
   const isImageEffect = IMAGE_EFFECTS.has(effectId);
+  // Wave 8 — وضع التخطيط الحر: أي حقل من (bgStyle/mediaLayout/textLayout) يفعّله.
+  // غيابها كلها = السلوك القديم حرفياً (توافق خلفي 100%).
+  const hasMediaLayout = Boolean(scene.mediaLayout);
+  const hasTextLayout = Boolean(scene.textLayout);
+  const freeMedia = hasMediaLayout && Boolean(scene.image);
+  const visualProps: Record<string, unknown> = props;
   return (
     <AbsoluteFill>
-      <EffectComponent {...props} />
+      {/* الخلفية: bgStyle يغلب — وإلا التأثير القديم يرسم خلفيته بنفسه */}
+      {scene.bgStyle && (
+        <SceneBackgroundLayer bgStyle={scene.bgStyle} mediaSrc={scene.image} fallbackBg={pal.bg} />
+      )}
+      {/* الوسائط: mediaLayout يرسم الصورة/الفيديو يدوياً ويحل محل تأثيرات الصور
+          (منع الرسم المزدوج) — أما باقي التأثيرات (رسوم/نصوص/هوية) فتبقى كما هي */}
+      {freeMedia ? (
+        <SceneMediaLayer scene={scene} layout={scene.mediaLayout!} sceneFrames={sceneFrames} />
+      ) : (
+        <EffectComponent {...visualProps} />
+      )}
       {/* شارة تتبع مصدر البيانات فوق الصور — موضع متجاوب حسب المقاس */}
-      {isImageEffect && scene.imageBadge && (
+      {(isImageEffect || freeMedia) && scene.imageBadge && (
         <div style={{ position: 'absolute', top: layout.imageBadgeTop, left: layout.imageBadgeSide }}>
           <div style={{
             background: 'rgba(0,0,0,0.7)', borderRadius: 8, padding: '6px 14px',
@@ -269,25 +221,35 @@ const SceneRenderer: React.FC<{
           </div>
         </div>
       )}
-      {/* نص علوي فوق الصور (عناوين مشاهد اللقطات) — موضع متجاوب حسب المقاس.
+      {/* النص: textLayout يرسمه بموضع/حجم/لون حر (Wave 8) — وإلا النص العلوي القديم.
           screen-studio يعرض النص بنفسه داخل النافذة — لا تكرار فوق الكاريوكي (Wave 3). */}
-      {isImageEffect && effectId !== 'screen-studio' && scene.text && (
-        <div style={{
-          position: 'absolute', bottom: layout.imageTextBottom, left: 0, right: 0,
-          textAlign: 'center', padding: `0 ${layout.imageTextPadX}px`,
-        }}>
+      {hasTextLayout && scene.text ? (
+        <SceneTextLayer
+          text={scene.text}
+          subtext={scene.subtext}
+          layout={scene.textLayout!}
+          fontStack={fontStack}
+          fallbackColor={pal.text}
+        />
+      ) : (
+        isImageEffect && effectId !== 'screen-studio' && !freeMedia && scene.text && (
           <div style={{
-            fontSize: layout.imageTextFontSize, fontWeight: 800, color: pal.text, fontFamily: fontStack,
-            textShadow: '0 2px 10px rgba(0,0,0,0.7)', lineHeight: 1.35,
+            position: 'absolute', bottom: layout.imageTextBottom, left: 0, right: 0,
+            textAlign: 'center', padding: `0 ${layout.imageTextPadX}px`,
           }}>
-            {scene.text}
-          </div>
-          {scene.subtext && (
-            <div style={{ fontSize: layout.imageTextSubFontSize, color: pal.textMuted, fontFamily: fontStack, marginTop: 8 }}>
-              {scene.subtext}
+            <div style={{
+              fontSize: layout.imageTextFontSize, fontWeight: 800, color: pal.text, fontFamily: fontStack,
+              textShadow: '0 2px 10px rgba(0,0,0,0.7)', lineHeight: 1.35,
+            }}>
+              {scene.text}
             </div>
-          )}
-        </div>
+            {scene.subtext && (
+              <div style={{ fontSize: layout.imageTextSubFontSize, color: pal.textMuted, fontFamily: fontStack, marginTop: 8 }}>
+                {scene.subtext}
+              </div>
+            )}
+          </div>
+        )
       )}
     </AbsoluteFill>
   );
@@ -353,11 +315,18 @@ export const SceneReel: React.FC<SceneReelProps> = (p) => {
       {p.scenes.map((scene, i) => {
         const from = cursor;
         cursor += sceneFrames[i];
+        // Wave 8 — انتقال لكل مشهد: transitionIn يتجاوز settings.transition عند وجوده
         return (
           <Sequence key={scene.id || i} from={from} durationInFrames={sceneFrames[i]}>
-            <SceneTransition kind={transition}>
-              <SceneRenderer scene={scene} pal={pal} fontStack={fontStack} />
-            </SceneTransition>
+            {scene.transitionIn ? (
+              <SceneTransitionIn kind={scene.transitionIn} sec={scene.transitionSec}>
+                <SceneRenderer scene={scene} pal={pal} fontStack={fontStack} sceneFrames={sceneFrames[i]} />
+              </SceneTransitionIn>
+            ) : (
+              <SceneTransition kind={transition}>
+                <SceneRenderer scene={scene} pal={pal} fontStack={fontStack} sceneFrames={sceneFrames[i]} />
+              </SceneTransition>
+            )}
           </Sequence>
         );
       })}

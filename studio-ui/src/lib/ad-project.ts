@@ -108,6 +108,8 @@ export interface AdProjectDoc {
   projectId?: string;
   /** مقاس الاستوديو المستهدف للمعاينة — الرندر النهائي عبر خط الإنتاج */
   aspect?: string;
+  /** Wave 8 — صوت المحرر المتزامن (studio/<pid>/voiceover.mp3 من editor-tts) */
+  voiceoverUrl?: string;
 }
 
 // ── مساعدات الإنشاء ──────────────────────────────────────────────────────
@@ -242,8 +244,20 @@ export function normalizeAdProjectDoc(input: unknown): AdProjectDoc {
       whiteboard: sr.whiteboard === true ? true : undefined,
       transition:
         sr.transition === 'none' || sr.transition === 'slide' || sr.transition === 'zoom'
+          || sr.transition === 'slide-left' || sr.transition === 'slide-right' || sr.transition === 'wipe'
           ? sr.transition
           : 'fade',
+      // ── Wave 8 — الحقول الاختيارية الجديدة (توافق خلفي 100% — غيابها كما هو) ──
+      transitionSec: Number(sr.transitionSec) > 0 ? Number(sr.transitionSec) : undefined,
+      narration: typeof sr.narration === 'string' ? sr.narration : undefined,
+      text: typeof sr.text === 'string' ? sr.text : undefined,
+      subtext: typeof sr.subtext === 'string' ? sr.subtext : undefined,
+      effect: typeof sr.effect === 'string' && sr.effect ? sr.effect : undefined,
+      data: Array.isArray(sr.data)
+        ? (sr.data as unknown as AdScene['data'])
+        : undefined,
+      image: typeof sr.image === 'string' ? sr.image : undefined,
+      bgStyle: (sr.bgStyle && typeof sr.bgStyle === 'object' ? sr.bgStyle : undefined) as AdScene['bgStyle'],
     };
   });
   const musicRaw = (raw.music && typeof raw.music === 'object' ? raw.music : null) as
@@ -269,6 +283,7 @@ export function normalizeAdProjectDoc(input: unknown): AdProjectDoc {
     socialKit: social,
     projectId: typeof raw.projectId === 'string' ? raw.projectId : undefined,
     aspect: typeof raw.aspect === 'string' ? raw.aspect : undefined,
+    voiceoverUrl: typeof raw.voiceoverUrl === 'string' && raw.voiceoverUrl ? raw.voiceoverUrl : undefined,
   };
 }
 
@@ -305,5 +320,7 @@ export function buildGenericAdProps(
     bgMusicVolume: doc.music?.volume,
     bgMusicFadeInSec: doc.music?.fadeInSec,
     bgMusicFadeOutSec: doc.music?.fadeOutSec,
+    // Wave 8 — صوت المحرر المتزامن في المعاينة الحية (نفس مصدر الرندر)
+    voiceoverUrl: doc.voiceoverUrl ? resolvePreviewSrc(doc.voiceoverUrl) : undefined,
   };
 }
