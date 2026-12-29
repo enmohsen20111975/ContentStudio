@@ -1,6 +1,30 @@
-# worklog.md — سجل العمل المستمر في ContentStudio
+> آخر تحديث: 2026-12-29 — **Wave 9A.1: تدقيق الكود الحقيقي للمشروعين وتثبيت المستكشف** — عناوين نظيفة ومسارات مربوطة وعناصر تفاعلية وفخاخ امتحان حقيقية (`72/72` دخاني + `check:all` 0 أخطاء + `build` ناجح) — تابع لـ Wave 9A المكتمل أدناه.
 
-> آخر تحديث: 2026-12-29 — **Wave 9A: محرك Code-to-Walkthrough-to-Video — من كود الشاشة الفعلي إلى فيديو شرح حي متزامن** — مكتمل ومُتحقَّق منه فعلياً (`check:all` 0 أخطاء + `build` ناجح + `46/46` دخاني Wave 9A) ومدفوع على `main`.
+---
+
+## Wave 9A.1 — إصلاحات الكود الحقيقي (هذا التسليم)
+
+**الدافع:** تشغيل `inspect_project()` على الكود الحقيقي للمشروعين بعد `e87ebcc` كشف 5 فجوات واقعية: عناوين ملتقطة من رسائل خطأ («حاسبة غير معروفة»، «الدائرة غير صالحة…»، «العنوان (عربي)» كتسمية حقل نموذج) ومسارات خام (`/dashboard`) وقوالب `${slug}` · Route Groups `(auth)` داخل المسارات · مجلدات بنية غير قابلة للعرض (`shared/catalogs/challenges`) كشاشات وهمية · الحاسبات السبع بلا مسار ولا عناصر تفاعلية · تغطية GLM للنصوص 9/68 والأزرار 17/68 فقط.
+
+### ما تغيّر فعلياً
+- **`core/inspector/schema.py` (225 سطراً):** حارس العناوين المشترك (Rule 28): `is_clean_title_ar` (يرفض رسائل الخطأ/الحالة/تسميات الحقول/القوالب `${…}` و`{var}`/الشكل المساري اللاتيني/بادئات «زر » و«العنوان (») + `strip_title_suffix` (يسقط لاحقتي العلامة الحقيقيتين `| M2Y Education` و`| محاكيات M2Y الهندسية`) · `parse_interactive_controls` أصبح يقرأ كتل `<button>` الفعلية (span حتى `</button>` — صامد أمام `=>` داخل onClick) ويحل `{t('section.key')}` و`aria-label={t(…)}` عبر خريطة i18n حقيقية `t_labels` من المحوّل نفسه (بلا اختراع نصوص).
+- **`core/inspector/m2y_edu_inspector.py` (349 سطراً):** `_clean_route` يحذف Route Groups `(auth)` والـ `@parallel` · فلتر `is_screen` يرفض `shared/catalogs/challenges/core/common` من مسح المجلدات · سلسلة العنوان الكاملة: metadata نظيف ← `titleAr/nameAr/heading` ← `<h1>` حرفي ← اسم مسار من خريطة nav الحقيقية في `src/lib/i18n-copy-ar.ts` ← المسار نفسه · **الحاسبات لكل ملف تعريف حقيقي** (slug/nameAr/descriptionAr/inputFields[].labelAr كمُدخلات fill) مربوطة بمسار `/engineering/<slug>` عبر `src/app/engineering/[slug]/page.tsx` · عناوين المحاكيات من metadata صفحة التركيب أولاً ثم titleAr ملفاتها · نصوص وعناصر صفحات `src/app` من المكونات الفرعية المباشرة (نفس مجلد page.tsx) · دمج فخاخ الامتحان عبر المخرج الجديد.
+- **`core/inspector/exam_tips.py` (جديد، 124 سطراً):** حصاد فخاخ الامتحان الحقيقية قراءة فقط: كتل `exam-tip` (tip + commonMistake) من `content/school/<subject>/**/*.json` وشروحات `explanationAr` من `content/certifications/<cert>/exam-bank.json` — ≤ 5 نقاط لكل شاشة/شهادة، والربط بمقطع مسار حقيقي موجود في المحتوى فعلاً (المسارات الديناميكية `[slug]` تبقى بلا فخاخ بصدق) ومصدر كل نقطة موثّق في `source_files`.
+- **`core/inspector/glm_inspector.py` (389 سطراً):** مطابقة أقسام ar.json بمرونة (kebab/camel/بادئة `t('prefix.` الفعلية في كود المكون/أساس اسم المكون/مجلد الوحدة) · ربط view ← مكون من `switch` الحقيقي في page.tsx (بالحالات المجموعة: `stock-filters`/`top-performers`/`screener` ← `StocksView`) ومن خريطة `lazy-views.tsx` ومن استيرادات page المباشرة · متابعة shim بمستوى واحد (`export {X} from './y'`) وقراءة أشقاء الملف ومجلد الوحدة (≤ 12 ملفاً) · عنوان نظيف: عنوان القسم ← nav بالـ view ← nav بمفتاح القسم المشترك ← معرّف الـ view بصدق.
+- **`scripts/test_wave9a_walkthrough_smoke.py` (712 سطراً) = 72/72:** حالات الحافة الجديدة كلها: تنظيف `(auth)` ورفض `simulator:shared` · الحاسبة بمسار `/engineering/pipe-head-loss` وcontrols من inputFields بلا حقول الإخراج · رفض `${}` ونص الخطأ الاحتياطي واعتماد `<h1>` · عنوان nav لـ `/dashboard` · دمج exam-tip وexam-bank في نصوص الشاشة ورفض الديناميكي للمادة المجهولة · مطابقة shim والحالات المجموعة وحل أزرار `t()` في GLM · وحدات حارس العناوين (رفض/قبول) و`strip_title_suffix` · fixture الحاسبة بالشكل الحقيقي الكامل.
+- **`package.json`:** `core/inspector/exam_tips.py` أُضيف لقائمة `check:python` حصراً (لا تبعيات جديدة).
+
+### التحقق (تشغيل فعلي على الكود الحقيقي في بيئة نظيفة)
+- `python3 scripts/test_wave9a_walkthrough_smoke.py` = **72 نجاح / 0 فشل**.
+- `bun run check:all` = **0 أخطاء** (`py_compile` شاملاً exam_tips + `tsc` للمحركين) · `bun run build` = **نجاح كامل**.
+- **GLMinvestment الحقيقي:** نصوص **60/68** (كانت 9) · شاشات بعناصر تفاعلية **40/68** (كانت 17) · إجمالي العناصر **131** (كانت ~35) — أزرار `stocks` تُحل حرفياً من ar.json («العملات الرقمية»…) و`academy` من `academyView`.
+- **M2Y-Education الحقيقي:** **112 شاشة** (75 route + **20 حاسبة كلها بمسار `/engineering/<slug>` وcontrols** + 17 simulator) · عناصر تفاعلية **197** (كانت 35) · **صفر عناوين فاسدة** · صفر Route Groups · صفر مجلدات بنية كشاشات · فخاخ حقيقية في شاشات المادة (كيمياء) وشروحات البنوك للشهادات المتاحة.
+
+### حدود صادقة (ما لم يُختبر هنا يحتاج جهاز المالك)
+- البقية الصادقة في GLM: 8 views بلا قسم في ar.json ومكوناتها تُبنى بخرائط وقت التشغيل (`smart-confluence/market-depth/v82/sniper/currency/gold/backtesting/ai-analysis`) — عنوانها معرّف الـ view بnote صادق، وبعضها بلا عناصر قابلة للاستخراج ساكناً (خرائط render ديناميكية) — بلا تخمين.
+- 31 view في GLM لا تزال بلا عناصر تفاعلية مُستخرجة: أزرارها تُبنى بـ `array.map()` وقت التشغيل — الاستخراج الساكن الأمين لا يخترعها؛ تُكتشف حياً في التسجيل عبر events.json.
+- فخاخ exam-tip مرتبطة بشاشات المادة ذات المقطع الحقيقي فقط (`/school/chemistry/tools` ← كيمياء) — شاشة الدرس الديناميكية `/school/[subject]/[unitSlug]` تُبقي ملاحظة صادقة أن النصوص تعتمد على المادة المحلولة.
+- التسجيل الحي (Playwright) ووضع `llm` كما في Wave 9A: يحتاجان جهاز المالك — لم يتغيّرا في 9A.1.
 
 ---
 

@@ -45,25 +45,49 @@ def build_glm_fixture(ws: Path) -> None:
     (ws / "src/app").mkdir(parents=True)
     (ws / "src/modules/radar/components").mkdir(parents=True)
     (ws / "src/modules/screener").mkdir(parents=True)
+    (ws / "src/modules/stock-analysis/components/stocks-view").mkdir(parents=True)
+    (ws / "src/modules/education/components").mkdir(parents=True)
     (ws / "src/types").mkdir(parents=True)
     (ws / "messages").mkdir(parents=True)
     (ws / "src/lib/valid-views.ts").write_text(
         "export const VALID_VIEWS: readonly string[] = [\n"
         "  'dashboard', 'liquidity-radar', 'screener', 'portfolio',\n"
-        "  'simulation', 'academy',\n"
+        "  'simulation', 'academy', 'stock-filters', 'top-performers',\n"
         "] as const;\n", encoding="utf-8")
     (ws / "src/types/index.ts").write_text(
         "export type AppView = 'dashboard' | 'screener' | 'portfolio';\n", encoding="utf-8")
+    # page.tsx: حالات مجموعة حقيقية (stock-filters/top-performers ← نفس StocksView)
     (ws / "src/app/page.tsx").write_text(
+        "import { DashboardView } from '@/modules/dashboard/components/DashboardView';\n"
         "export default function Home() { return <main>SPA</main>; }\n"
-        "// switch (currentView) { case 'dashboard': return <DashboardView />; }\n",
-        encoding="utf-8")
+        "switch (currentView) {\n"
+        "  case 'dashboard': return <DashboardView />;\n"
+        "  case 'stock-filters':\n"
+        "  case 'top-performers':\n"
+        "  case 'screener': return <StocksView />;\n"
+        "  case 'academy': return <AcademyView />;\n"
+        "}\n", encoding="utf-8")
+    # lazy-views: خريطة المكون ← مسار الاستيراد الحقيقي (مثل lazy-views.tsx الفعلي)
+    (ws / "src/components/layout").mkdir(parents=True)
+    (ws / "src/components/layout/lazy-views.tsx").write_text(
+        "export const StocksView = lazy(() =>\n"
+        "  import('@/modules/stock-analysis/components/StocksView').then(m => ({ default: m.StocksView }))\n"
+        ");\n"
+        "export const AcademyView = lazy(() =>\n"
+        "  import('@/modules/education/components/AcademyView').then(m => ({ default: m.AcademyView }))\n"
+        ");\n", encoding="utf-8")
     (ws / "messages/ar.json").write_text(json.dumps({
-        "nav": {"dashboard": "لوحة التحكم",
+        "nav": {"dashboard": "لوحة التحكم", "stocks": "الأسهم",
                 "market-pulse": {"label": "السوق والأسهم",
                                  "liquidity-radar": "رادار السيولة والقطاعات"}},
         "portfolio": {"title": "المحفظة المالية"},
         "screener": {"advanced": {}},
+        # stocks.title قاموس تبويبات حقيقي (كما في GLM الفعلي) — العنوان من nav
+        "stocks": {"title": {"crypto": "العملات الرقمية", "stocks": "الأسهم"},
+                   "tabs": {"crypto": "العملات الرقمية", "bonds": "السندات وشهادات الاستثمار"},
+                   "subtitle": "فلتر الأسهم الحقيقي ببيانات حية"},
+        "academyView": {"title": "أكاديمية الاستثمار",
+                        "desc": "تعلّم ثم تدرّب على محاكي حتمي"},
     }, ensure_ascii=False), encoding="utf-8")
     (ws / "src/modules/radar/components/RadarView.tsx").write_text(
         "export function RadarView() {\n"
@@ -73,29 +97,107 @@ def build_glm_fixture(ws: Path) -> None:
         encoding="utf-8")
     (ws / "src/modules/screener/index.ts").write_text(
         "export const SCREENER_CARDS = ['cards-grid'];\n", encoding="utf-8")
+    # shim حقيقي + حاوية بأزرار t() وأزرار حرفية (نمط StocksView الفعلي)
+    (ws / "src/modules/stock-analysis/components/StocksView.tsx").write_text(
+        "export { StocksView } from './stocks-view/StocksView';\n", encoding="utf-8")
+    (ws / "src/modules/stock-analysis/components/stocks-view/StocksView.tsx").write_text(
+        "export function StocksView() {\n"
+        "  const t = useTranslation();\n"
+        "  return (<div dir='rtl'>\n"
+        "  <button onClick={() => s.setStockTab('crypto')}>\n"
+        "    {s.isCrypto ? t('stocks.tabs.crypto') : t('stocks.tabs.bonds')}\n"
+        "  </button>\n"
+        "  <button onClick={() => s.setStockTab('filters')}>الفلاتر</button>\n"
+        "  </div>);\n}\n", encoding="utf-8")
+    (ws / "src/modules/education/components/AcademyView.tsx").write_text(
+        "export function AcademyView() {\n"
+        "  const t = useTranslation();\n"
+        "  return (<div role='img' aria-label={t(\"academyView.title\")}>\n"
+        "  <button>{t('academyView.desc')}</button></div>);\n}\n", encoding="utf-8")
 
 
 def build_m2y_fixture(ws: Path) -> None:
     for d in ("src/app/school/labs/simulations",
               "src/app/engineering/simulators/plc",
+              "src/app/(auth)/login",
+              "src/app/school/chemistry/tools",
+              "src/app/certifications/crl/exam",
+              "src/app/certifications/[slug]/exam",
               "src/domains/engineering/simulators/plc",
+              "src/domains/engineering/simulators/shared",
               "src/domains/engineering/calculators/hydraulic",
-              "src/domains/school/simulations"):
+              "src/domains/school/simulations",
+              "content/school/chemistry",
+              "content/certifications/crl"):
         (ws / d).mkdir(parents=True, exist_ok=True)
     (ws / "src/app/school/page.tsx").write_text(
         "export const metadata = { title: 'المرحلة الثانوية — مركز الدروس' };\n"
         "export default function Page() { return <h1>الدرس الأول</h1>; }\n", encoding="utf-8")
+    # Route Group حقيقي: المسار يعامل (auth) كأنه غير موجود ← /login لا /(auth)/login
+    (ws / "src/app/(auth)/login/page.tsx").write_text(
+        "export const metadata: Metadata = { title: \"تسجيل الدخول — M2Y Education\" };\n"
+        "export default function LoginPage() { return <AuthForm mode=\"login\" />; }\n",
+        encoding="utf-8")
+    # خريطة nav الحقيقية من i18n-copy-ar.ts — مصدر أسماء المسارات المفهومة
+    (ws / "src/lib").mkdir(exist_ok=True)
+    (ws / "src/lib/i18n-copy-ar.ts").write_text(
+        "const ar = {\n"
+        "  nav: { home: 'الرئيسية', certifications: 'الشهادات المهنية',\n"
+        "         engineering: 'الأدوات الهندسية', school: 'الثانوية العامة',\n"
+        "         dashboard: 'لوحة المتعلم', admin: 'الإدارة', login: 'تسجيل الدخول' },\n"
+        "};\n", encoding="utf-8")
+    # صفحة بلا metadata — العنوان من خريطة nav الحقيقية (حالة /dashboard الفعلية)
+    (ws / "src/app/dashboard").mkdir(parents=True, exist_ok=True)
+    (ws / "src/app/dashboard/page.tsx").write_text(
+        "import { DashboardView } from './dashboard-view';\n"
+        "export default function DashboardPage() { return <DashboardView />; }\n",
+        encoding="utf-8")
+    # generateMetadata الحقيقي: قالب ${} + نص خطأ احتياطي — كلاهما يُرفض للعنوان
+    (ws / "src/app/engineering/[slug]").mkdir(parents=True, exist_ok=True)
+    (ws / "src/app/engineering/[slug]/page.tsx").write_text(
+        "export async function generateMetadata({ params }) {\n"
+        "  const tool = getCalculatorBySlug(slug);\n"
+        "  return { title: tool ? `${tool.nameAr} | M2Y Education`\n"
+        "                    : 'حاسبة غير معروفة | M2Y Education' };\n"
+        "}\n"
+        "export default function Page() { return <h1>حاسبة هندسية دقيقة</h1>; }\n",
+        encoding="utf-8")
     (ws / "src/app/school/labs/simulations/page.tsx").write_text(
         "export default function SimulationsPage() { return <div>المحاكيات</div>; }\n",
         encoding="utf-8")
     (ws / "src/app/engineering/simulators/plc/page.tsx").write_text(
-        "export default function PlcPage() { return <div>مختبر PLC</div>; }\n", encoding="utf-8")
+        "export const metadata = { title: 'مختبر PLC والسلم المنطقي | محاكيات M2Y الهندسية' };\n"
+        "export default function PlcPage() { return <PlcView />; }\n", encoding="utf-8")
+    (ws / "src/app/school/chemistry/tools/page.tsx").write_text(
+        "export default function ChemTools() { return <div>أدوات الكيمياء</div>; }\n",
+        encoding="utf-8")
+    (ws / "src/app/certifications/crl/exam/page.tsx").write_text(
+        "export default function CrlExam() { return <ExamView />; }\n", encoding="utf-8")
+    # المسار الديناميكي الموازي — يبقى بلا فخاخ (المادة/الشهادة غير معلومة بصدق)
+    (ws / "src/app/certifications/[slug]/exam/page.tsx").write_text(
+        "export default function CertExam() { return <ExamView />; }\n", encoding="utf-8")
     (ws / "src/domains/engineering/simulators/plc/ladder-canvas.tsx").write_text(
         "export function LadderCanvas() {\n"
         "  return (<form><input placeholder='اسم البرنامج' /><canvas width='800' />\n"
         "  <button>شغّل المحاكاة</button></form>);\n}\n", encoding="utf-8")
-    (ws / "src/domains/engineering/calculators/hydraulic/pipe.ts").write_text(
-        "export const HYDRAULIC_LABELS = { head: 'فقد الرأس في الأنابيب' };\n", encoding="utf-8")
+    # مجلد بنية تحتية غير قابل للعرض — فلتر is_screen يرفضه
+    (ws / "src/domains/engineering/simulators/shared/catalog.ts").write_text(
+        "export const SHARED_PARTS = ['contactor', 'motor'];\n", encoding="utf-8")
+    # تعريف حاسبة بالشكل الحقيقي الكامل (slug/nameAr/descriptionAr/inputFields)
+    (ws / "src/domains/engineering/calculators/hydraulic/pipe-head-loss.ts").write_text(
+        "export const pipeHeadLoss: CalculatorDefinition = {\n"
+        "  slug: 'pipe-head-loss',\n"
+        "  discipline: 'hydraulic',\n"
+        "  nameAr: 'فقد الرأس في الأنابيب (دارسي–فايسباخ)',\n"
+        "  descriptionAr: 'حساب سرعة التدفق ورقم رينولدز وفقد الرأس وفق دارسي–فايسباخ.',\n"
+        "  inputFields: [\n"
+        "    { key: 'flowQ', labelAr: 'التدفق الحجمي Q', unit: 'm3/h', min: 0.01, max: 20000 },\n"
+        "    { key: 'innerD', labelAr: 'القطر الداخلي للأنبوب', unit: 'mm', min: 2, max: 1200 },\n"
+        "  ],\n"
+        "  outputFields: [\n"
+        "    { key: 'headLoss', labelAr: 'فقد الرأس الكلي', unit: 'm' },\n"
+        "  ],\n"
+        "};\n", encoding="utf-8")
     (ws / "src/domains/school/simulations/simulations.ts").write_text(
         "export const SIMULATIONS: readonly InteractiveSimulation[] = [\n"
         "  { id: 'sim-physics-electricity-1', lessonId: 'lesson-physics-ohm',\n"
@@ -105,6 +207,23 @@ def build_m2y_fixture(ws: Path) -> None:
         "              { key: 'r1', labelAr: 'المقاومة R₁', min: 1, max: 100, step: 1, default: 10, unit: 'أوم' } ],\n"
         "    viz: 'resistors' },\n"
         "];\n", encoding="utf-8")
+    # كتلة exam-tip حقيقية من JSON المنهج (نفس بنية Electrochemistry الفعلية)
+    (ws / "content/school/chemistry/electrochemistry.json").write_text(json.dumps({
+        "units": [{"lessons": [{"blocks": [
+            {"type": "exam-tip",
+             "tip": "الأنود قطب التأكسد والمهبط قطب الاختزال في كل الخلايا",
+             "commonMistake": "الطرح العكسي في EMF أو نسيان الإشارة السالبة"},
+        ]}]}]},
+    ensure_ascii=False), encoding="utf-8")
+    # بنك امتحان شهادة حقيقي — explanationAr هو فخ الامتحان الموثّق
+    (ws / "content/certifications/crl/exam-bank.json").write_text(json.dumps({
+        "questions": [{"id": "crl-q01", "moduleSlug": "uptime-elements",
+                      "difficulty": "foundation",
+                      "textAr": "ما جوهر إطار Uptime Elements في شهادة CRL؟",
+                      "options": ["قائمة أدوات", "منظومة قيادة"],
+                      "correctIndex": 1,
+                      "explanationAr": "إطار Uptime Elements منظومة قيادة تجمع الثقافة والأداء والربط المالي"}],
+    }, ensure_ascii=False), encoding="utf-8")
 
 
 GLM_SOURCE = {"id": "glm_investment", "brand_id": "invist_egx", "name_ar": "GLM"}
@@ -125,8 +244,8 @@ def main() -> int:
         from core.inspector.registry import find_blueprint, inspect_project
 
         glm_bp = inspect_project(glm_source)
-        check("GLM: كل الـ views الستة مكتشفة كـ spa_view",
-              glm_bp["stats"]["kinds"].get("spa_view") == 6,
+        check("GLM: كل الـ views الثمانية مكتشفة كـ spa_view",
+              glm_bp["stats"]["kinds"].get("spa_view") == 8,
               f"actual={glm_bp['stats']}")
         radar = find_blueprint(glm_bp, "spa:liquidity-radar")
         check("GLM: عنوان الرادار الحقيقي من مجموعات nav المتداخلة",
@@ -141,6 +260,55 @@ def main() -> int:
               str([c["selector_hint"] for c in radar["interactive_controls"]]))
         check("GLM: السمة البصرية svg مكتشفة من الكود",
               "svg" in radar["visual_features"], str(radar["visual_features"]))
+
+        # ── 1-b) Wave 9A.1: حالات الحافة على الكود الحقيقي ─────────────────
+        print("1-b) Wave 9A.1 — مطابقة مرنة + تنظيف عناوين ومسارات + فخاخ امتحان:")
+        st_filters = find_blueprint(glm_bp, "spa:stock-filters")
+        check("GLM: حالة مجموعة تتبع المكون الحقيقي عبر shim بمستوى واحد",
+              any("stocks-view/StocksView.tsx" in f for f in st_filters["source_files"]),
+              str(st_filters["source_files"]))
+        check("GLM: زر t('stocks.tabs.crypto') يُحل بنصه العربي الحقيقي من ar.json",
+              any(c["label"] == "العملات الرقمية"
+                  and c["selector_hint"] == 'button:has-text("العملات الرقمية")'
+                  for c in st_filters["interactive_controls"]),
+              str(st_filters["interactive_controls"]))
+        check("GLM: زر حرفي داخل كتلة <button> فعلية يُلتقط",
+              any(c["label"] == "الفلاتر" for c in st_filters["interactive_controls"]),
+              str([c["label"] for c in st_filters["interactive_controls"]]))
+        check("GLM: نصوص القسم المرن (kebab←بادئة t()←stocks) تصله",
+              len(st_filters["visible_texts_ar"]) > 0
+              and any("السندات" in t for t in st_filters["visible_texts_ar"]),
+              str(st_filters["visible_texts_ar"][:3]))
+        check("GLM: عنوان stock-filters من nav عبر مفتاح القسم المشترك (stocks)",
+              st_filters["title_ar"] == "الأسهم", st_filters["title_ar"])
+        top = find_blueprint(glm_bp, "spa:top-performers")
+        check("GLM: top-performers (نفس الحالة المجموعة) بنفس العنوان والعناصر",
+              top["title_ar"] == "الأسهم" and len(top["interactive_controls"]) >= 2,
+              f"{top['title_ar']} / {len(top['interactive_controls'])}")
+        academy = find_blueprint(glm_bp, "spa:academy")
+        check("GLM: academy من camel أساس المكون (academyView) بعنوانه ونصوصه",
+              academy["title_ar"] == "أكاديمية الاستثمار"
+              and len(academy["visible_texts_ar"]) > 0,
+              f"{academy['title_ar']} / {academy['visible_texts_ar'][:2]}")
+        check("GLM: aria-label={t(...)} يُحل من خريطة i18n الحقيقية",
+              any(c["label"] == "أكاديمية الاستثمار" for c in academy["interactive_controls"]),
+              str(academy["interactive_controls"]))
+        from core.inspector.schema import is_clean_title_ar, strip_title_suffix
+        check("حارس العناوين: يرفض رسائل الخطأ/الحالة/الحقول والقوالب والمسارات",
+              all(not is_clean_title_ar(t) for t in (
+                  "حاسبة غير معروفة", "شهادة غير معروفة — M2Y Education",
+                  "قسم الفيديوهات غير متاح حالياً", "العنوان (عربي)",
+                  "${tool.nameAr} | M2Y Education", "/admin",
+                  "الدائرة غير صالحة: البنية غير معروفة.")),
+              "")
+        check("حارس العناوين: يقبل عناوين شاشات حقيقية",
+              all(is_clean_title_ar(t) for t in (
+                  "الإدارة", "تسجيل الدخول", "مختبر PLC والسلم المنطقي",
+                  "فقد الرأس في الأنابيب (دارسي–فايسباخ)")), "")
+        check("إسقاط لاحقة العلامة الحقيقية من metadata",
+              strip_title_suffix("تسجيل الدخول — M2Y Education") == "تسجيل الدخول"
+              and strip_title_suffix("مختبر PLC والسلم المنطقي | محاكيات M2Y الهندسية")
+              == "مختبر PLC والسلم المنطقي", "")
 
         m2y_bp = inspect_project(m2y_source)
         check("M2Y: مسار Next.js بعنوان metadata حقيقي",
@@ -159,6 +327,65 @@ def main() -> int:
               sim["title_ar"] == "قانون أوم وتوصيل المقاومات"
               and [c["label"] for c in sim["interactive_controls"]] == ["الجهد V", "المقاومة R₁"],
               sim["title_ar"])
+
+        # ── 1-c) M2Y: تنظيف المسارات ورفض العناوين الفاسدة وربط الحاسبات ──
+        print("1-c) M2Y — Route Groups + is_screen + سلسلة العنوان + الحاسبات + exam-tip:")
+        ids = [b["screen_id"] for b in m2y_bp["blueprints"]]
+        titles_all = [b["title_ar"] for b in m2y_bp["blueprints"]]
+        check("M2Y: Route Group (auth) مُنظّف من المسار — /login لا /(auth)/login",
+              "route:/login" in ids and not any("(auth)" in i for i in ids), "")
+        check("M2Y: عنوان /login من metadata بعد إسقاط اللاحقة",
+              find_blueprint(m2y_bp, "route:/login")["title_ar"] == "تسجيل الدخول", "")
+        check("M2Y: فلتر is_screen يرفض مجلدات البنية (shared/catalogs/challenges/core)",
+              not any(i.startswith(("simulator:shared", "simulator:catalogs",
+                                    "simulator:challenges")) for i in ids), "")
+        calc = find_blueprint(m2y_bp, "calculator:pipe-head-loss")
+        check("M2Y: الحاسبة مربوطة بمسارها الفعلي /engineering/<slug> (لا route فارغ)",
+              calc["route_or_hash"] == "/engineering/pipe-head-loss", calc["route_or_hash"])
+        check("M2Y: عنوان الحاسبة = nameAr الحقيقي من ملف التعريف",
+              calc["title_ar"] == "فقد الرأس في الأنابيب (دارسي–فايسباخ)", calc["title_ar"])
+        check("M2Y: inputFields[].labelAr تصبح عناصر إدخال حقيقية (بلا حقول الإخراج)",
+              [c["label"] for c in calc["interactive_controls"]]
+              == ["التدفق الحجمي Q", "القطر الداخلي للأنبوب"]
+              and all(c["action_type"] == "fill" for c in calc["interactive_controls"]),
+              str([c["label"] for c in calc["interactive_controls"]]))
+        check("M2Y: صفر حاسبة بمسار فارغ في الـ fixture كله",
+              all(b["route_or_hash"] for b in m2y_bp["blueprints"]
+                  if b["kind"] == "calculator"), "")
+        check("M2Y: صفر عنوان فاسد في كل الشاشات (خطأ/قالب/حقل/مسار خام)",
+              not any(("غير" in t or "${" in t or "العنوان (" in t) for t in titles_all),
+              str([t for t in titles_all if "غير" in t or "${" in t][:3]))
+        check("M2Y: عنوان /dashboard من خريطة nav الحقيقية في i18n-copy-ar.ts",
+              find_blueprint(m2y_bp, "route:/dashboard")["title_ar"] == "لوحة المتعلم", "")
+        eng_slug = find_blueprint(m2y_bp, "route:/engineering/[slug]")
+        check("M2Y: قالب ${} ونص الخطأ الاحتياطي يُرفضان — العنوان من <h1> الحرفي",
+              eng_slug["title_ar"] == "حاسبة هندسية دقيقة", eng_slug["title_ar"])
+        plc = find_blueprint(m2y_bp, "simulator:plc")
+        check("M2Y: عنوان المحاكي من metadata صفحة التركيب + عناصر من ملفاته",
+              plc["title_ar"] == "مختبر PLC والسلم المنطقي"
+              and any(c["label"] == "شغّل المحاكاة" for c in plc["interactive_controls"]),
+              f"{plc['title_ar']} / {[c['label'] for c in plc['interactive_controls']]}")
+        chem = find_blueprint(m2y_bp, "route:/school/chemistry/tools")
+        check("M2Y: فخاخ exam-tip الحقيقية مدمجة في نصوص شاشة المادة (≤5)",
+              any("الأنود قطب التأكسد" in t for t in chem["visible_texts_ar"])
+              and any("الطرح العكسي في EMF" in t for t in chem["visible_texts_ar"])
+              and any(f.startswith("content/school/") for f in chem["source_files"]),
+              str(chem["visible_texts_ar"]))
+        crl = find_blueprint(m2y_bp, "route:/certifications/crl/exam")
+        check("M2Y: شرح بنك امتحان الشهادة (explanationAr) في نصوص شاشة الامتحان",
+              any("منظومة قيادة تجمع الثقافة" in t for t in crl["visible_texts_ar"])
+              and any(f.endswith("exam-bank.json") for f in crl["source_files"]),
+              str(crl["visible_texts_ar"]))
+        check("M2Y: مسار ديناميكي للشهادات لا يلتقط فخاخاً بمادة/شهادة غير معلومة",
+              not any("منظومة قيادة" in t for t in
+                      find_blueprint(m2y_bp, "route:/certifications/[slug]/exam")["visible_texts_ar"]),
+              "")
+        from core.inspector.exam_tips import harvest_school_exam_tips
+        empty_texts, empty_files = harvest_school_exam_tips(
+            Path(str(m2y_source["workspace_path"])), "physics")
+        check("مادة بلا محتوى exam-tip تعيد قائمتين فارغتين بصدق",
+              empty_texts == [] and empty_files == [], "")
+
         from core.inspector.schema import ScreenBlueprint, validate_blueprint
         bad = ScreenBlueprint(source_id="x", brand_id="b", screen_id="s",
                               title_ar="عنوان", route_or_hash="#v", kind="alien_kind")
@@ -387,7 +614,8 @@ def main() -> int:
         # ── 8) نظافة الملفات الجديدة ──────────────────────────────────────
         print("8) نظافة الملفات الجديدة (أسرار / مسارات شخصية / ألوان ممنوعة):")
         new_files = ["core/inspector/schema.py", "core/inspector/glm_inspector.py",
-                     "core/inspector/m2y_edu_inspector.py", "core/inspector/registry.py",
+                     "core/inspector/m2y_edu_inspector.py", "core/inspector/exam_tips.py",
+                     "core/inspector/registry.py",
                      "core/director/shotlist_planner.py", "core/director/editor_bridge.py",
                      "core/capture/walkthrough_recorder.py", "backend/routers/walkthrough.py",
                      "studio-ui/src/components/studio/WalkthroughLabPanel.tsx",

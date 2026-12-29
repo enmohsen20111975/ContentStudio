@@ -36,9 +36,14 @@ _VISUAL_TOKENS: Dict[str, tuple] = {
 
 # أنماط عناصر تفاعلية حقيقية من JSX/TSX — كل selector_hint مشتق من قيمة موجودة فعلاً
 _ARIA_LABEL_RE = re.compile(r"aria-label=\{?[\"']([^\"'][^\"']{1,80})[\"']")
+_ARIA_T_RE = re.compile(r"aria-label=\{\s*t\(\s*[\"']([\w.]{2,80})[\"']\s*\)\s*\}")
 _PLACEHOLDER_RE = re.compile(r"placeholder=\{?[\"']([^\"']{1,80})[\"']")
 _JSX_TEXT_RE = re.compile(r">\s*([\u0600-\u06FF][\u0600-\u06FF\s\d.,:؛،%-]{2,60})\s*<")
 _BUTTON_HAS_TEXT_RE = re.compile(r"(?:button|Button)[^\n]{0,120}?has-text\([\"']([^\"']{1,60})[\"']")
+# كتلة زر حقيقية من JSX — النص داخلها أصل أقوى من تخمين الكلمات المفتاحية
+# (span حتى </button> الأول: الأزرار الحقيقية فيها `=>` داخل onClick وأسطر كثيرة)
+_BUTTON_BLOCK_RE = re.compile(r"<button\b(?:(?!</button>).)*</button>", re.S)
+_T_EXPR_RE = re.compile(r"\bt\(\s*[\"']([\w.]{2,80})[\"']\s*\)")
 _MAX_CONTROL_LABEL = 60
 
 
@@ -104,6 +109,43 @@ def validate_blueprint(bp: ScreenBlueprint) -> str:
 
 # ── أدوات التحليل المشتركة (Rule 28 — نسخة واحدة يستخدمها المحوّلان) ────────
 
+# عناوين مرفوضة حصراً: رسائل خطأ/حالة فارغة/أزرار — وردت فعلياً كأول نص عربي
+# في ملفات المشروعين (فحص e87ebcc الحي) فصارت هنا لمنع التقاطها كعنوان شاشة.
+_BAD_TITLE_TOKENS = (
+    "غير معروفة", "غير معروف", "غير موجود", "غير صالحة", "غير متاح",
+    "غير متوفرة", "غير صالح", "نظام فارغ", "حاول مرة", "خطأ في", "فشل في",
+    "إجمالي", "النتيجة النهائية", "غير مكتمل", "مطلوب", "أدخل",
+)
+_TEMPLATE_EXPR_RE = re.compile(r"\$\{|\{[^{}]{1,80}\}")
+# شكل مسار تقني بحروف لاتينية حصراً (\w يلتقط العربية فلا يُستخدم هنا)
+_ROUTE_LOOKING_RE = re.compile(r"^/?[A-Za-z0-9_\[\]().@/-]+$")
+_TITLE_SUFFIX_RE = re.compile(
+    r"\s*[|—–-]\s*(?:M2Y\s*Education|محاكيات\s*M2Y\s*الهندسية)\s*$", re.I)
+
+
+def strip_title_suffix(title: str) -> str:
+    """إسقاط لاحقة العلامة الحقيقية «| M2Y Education» من metadata.title الفعلي."""
+    return _TITLE_SUFFIX_RE.sub("", (title or "").strip()).strip()
+
+
+def is_clean_title_ar(text: str) -> bool:
+    """عنوان شاشة مقبول؟ عربي، بلا رسائل خطأ/حالة، بلا تعابير `${}` أو `{var}`،
+    وبلا شكل مسار تقني — الأداة الحارسة الوحيدة للعناوين (Rule 27)."""
+    t = (text or "").strip()
+    if not ARABIC_RE.search(t) or len(t) < 5:
+        return False
+    if any(bad in t for bad in _BAD_TITLE_TOKENS):
+        return False
+    if _TEMPLATE_EXPR_RE.search(t):
+        return False
+    if _ROUTE_LOOKING_RE.fullmatch(t) and not ARABIC_RE.search(
+            _ROUTE_LOOKING_RE.sub("", t) or ""):
+        return False
+    if t.startswith(("زر ", "زر\"", "زر'", "العنوان (", "بالإضافة", "تم ", "جارٍ ")):
+        return False  # «العنوان (عربي)» = تسمية حقل نموذج في admin (فحص الحي) لا عنوان
+    return True
+
+
 def extract_arabic_literals(source_text: str, limit: int = 12) -> List[str]:
     """النصوص العربية الحرفية الموجودة فعلاً في ملف مصدر — بلا ترتيب مختلق."""
     seen: List[str] = []
@@ -117,11 +159,15 @@ def extract_arabic_literals(source_text: str, limit: int = 12) -> List[str]:
 
 
 def parse_interactive_controls(tsx_text: str, source_file: str = "",
-                               limit: int = 8) -> List[InteractiveControl]:
+                               limit: int = 8,
+                               t_labels: Optional[Dict[str, str]] = None) -> List[InteractiveControl]:
     """عناصر تفاعلية حقيقية من كود الواجهة — الـ label وselector من الكود حصراً.
+    `t_labels` خريطة اختيارية مفتاح-i18n ← نص عربي حقيقي (من messages/ar.json في
+    المحوّل نفسه) لحل تعابير `{t('section.key')}` داخل الأزرار والـ aria-label.
     selector_hint يستخدم محرك `text=` في Playwright فقط عند وجود نص حقيقي مُستخرَج."""
     controls: List[InteractiveControl] = []
     seen: set = set()
+    labels = t_labels or {}
 
     def _add(role: str, label: str, action: str) -> None:
         clean = label.strip()[:_MAX_CONTROL_LABEL]
@@ -135,10 +181,29 @@ def parse_interactive_controls(tsx_text: str, source_file: str = "",
         if len(controls) >= limit:
             return
 
+    def _t_key_label(key: str) -> str:
+        return (labels.get(key) or "").strip()
+
     for m in _ARIA_LABEL_RE.finditer(tsx_text or ""):
         _add("button", m.group(1), "click")
         if len(controls) >= limit:
             break
+    for m in _ARIA_T_RE.finditer(tsx_text or ""):
+        _add("button", _t_key_label(m.group(1)), "click")
+        if len(controls) >= limit:
+            break
+    for m in _BUTTON_BLOCK_RE.finditer(tsx_text or ""):
+        if len(controls) >= limit:
+            break
+        block = m.group(0)
+        resolved = next((lbl for lbl in (_t_key_label(tm.group(1))
+                                         for tm in _T_EXPR_RE.finditer(block)) if lbl), "")
+        if resolved:
+            _add("button", resolved, "click")
+            continue
+        lit = _JSX_TEXT_RE.search(block)
+        if lit:  # نص عربي حرفي داخل زر فعلي — أصل من الكود لا تخمين
+            _add("button", lit.group(1).strip(), "click")
     for m in _BUTTON_HAS_TEXT_RE.finditer(tsx_text or ""):
         _add("button", m.group(1), "click")
         if len(controls) >= limit:
