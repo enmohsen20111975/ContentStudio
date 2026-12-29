@@ -285,7 +285,7 @@ check("الهوية من brand.json: اسم + رابط + ألوان",
       str(ident.to_dict())[:160])
 check("اللوجو الحقيقي موجود فعلياً من workspace",
       ident.logo_path.endswith("m2y-logo.jpg")
-      and ident.logo_url == "/api/lessons/brand-logo/m2y_education_platform")
+      and ident.logo_url == "/api/backend/lessons/brand-logo/m2y_education_platform")
 glm_ident = identity_from_source(glm_src)
 check("هوية GLM: invist.m2y.net من brand.json (SSOT المشروع الفعلي)",
       glm_ident.display_url == "invist.m2y.net" and glm_ident.name_en == "GLMinvestment")

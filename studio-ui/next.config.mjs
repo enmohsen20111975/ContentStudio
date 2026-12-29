@@ -29,6 +29,8 @@ const nextConfig = {
       // مخرجات خط الإنتاج ومكتبة التسويق — كما تعيدها الـ API حرفياً
       { source: '/api/outputs/:path*', destination: `${backend}/api/outputs/:path*` },
       { source: '/api/marketing/:path*', destination: `${backend}/api/marketing/:path*` },
+      // لوجو البراند الحقيقي من مصنع الدروس (توافق خلفي مع أي مستند قديم)
+      { source: '/api/lessons/:path*', destination: `${backend}/api/lessons/:path*` },
       // شعار المحرك الافتراضي داخل GenericAdReel (staticFile → /logo-square.png)
       { source: '/logo-square.png', destination: `${backend}/studio-assets/logo-square.png` },
     ];

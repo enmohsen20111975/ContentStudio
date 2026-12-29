@@ -60,7 +60,7 @@ class BrandIdentity:
     disclaimer_ar: str = ""
     disclaimer_en: str = ""
     logo_path: str = ""        # مسار مطلق للوجو الموجود فعلياً — فارغ إن غاب
-    logo_url: str = ""         # /api/lessons/brand-logo/<source_id> عند وجود اللوجو
+    logo_url: str = ""         # /api/backend/lessons/brand-logo/<source_id> عند وجود اللوجو
     logo_note_ar: str = ""     # ملاحظة صادقة عند غياب اللوجو أو الرابط
     read_only: bool = True
 
@@ -152,7 +152,7 @@ def identity_from_source(source: Dict[str, Any]) -> BrandIdentity:
         disclaimer_ar=str(brand.get("disclaimer_ar") or "").strip(),
         disclaimer_en=str(brand.get("disclaimer_en") or "").strip(),
         logo_path=logo_path,
-        logo_url=f"/api/lessons/brand-logo/{source_id}" if logo_path else "",
+        logo_url=f"/api/backend/lessons/brand-logo/{source_id}" if logo_path else "",
         logo_note_ar=logo_note,
     )
 
