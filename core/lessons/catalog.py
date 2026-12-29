@@ -203,11 +203,17 @@ def _school_lessons(ws: Path, out: List[LessonMeta], warn: List[str]) -> int:
     n = 0
     for f in sorted(sdir.glob("*/*.json")):
         data = _read_json(f)
+        if not isinstance(data, dict):
+            continue
         subject = str(data.get("subject") or f.parent.name)
         grade = _first_str(data, "gradeLabelAr") or _SUBJECT_AR.get(subject, subject)
         for unit in data.get("units") or []:
+            if not isinstance(unit, dict):
+                continue
             unit_title = _first_str(unit, "titleAr") or "وحدة"
             for les in unit.get("lessons") or []:
+                if not isinstance(les, dict):
+                    continue
                 title_ar = _first_str(les, "titleAr")
                 if not title_ar:
                     warn.append(f"درس بلا titleAr في {f.name} — أُسقط بصدق")

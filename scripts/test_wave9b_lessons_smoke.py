@@ -551,7 +551,18 @@ try:
     spec = importlib.util.spec_from_file_location("w9b_server_probe", ROOT / "backend/server.py")
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
-    routes = [r.path for r in mod.app.routes]
+    def _collect_paths(objs):
+        found = []
+        for obj in objs:
+            if hasattr(obj, "path"):
+                found.append(obj.path)
+            elif hasattr(obj, "routes"):
+                found.extend(_collect_paths(obj.routes))
+            elif hasattr(obj, "original_router") and hasattr(obj.original_router, "routes"):
+                prefix = getattr(obj, "prefix", "") or ""
+                found.extend(prefix + p for p in _collect_paths(obj.original_router.routes))
+        return found
+    routes = _collect_paths(mod.app.routes)
     check("server.py يقلع ويضم راوتر المصنع بكل مساراته",
           all(p in routes for p in ("/api/lessons/catalog/{source_id}",
                                     "/api/lessons/brand-logo/{source_id}",
