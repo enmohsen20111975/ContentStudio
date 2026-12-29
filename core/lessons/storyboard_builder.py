@@ -25,9 +25,9 @@ from core.lessons.catalog import CatalogError, LessonMeta, find_lesson
 from core.lessons.editor_project import (  # noqa: F401 — الواجهة الموحدة
     lesson_storyboard_to_editor_project)
 from core.lessons.glm_lessons import load_glm_lessons
-from core.lessons.scene_types import (ASPECTS, INTRO_TONE, LessonScene,
-                                      LessonStoryboard, OUTRO_TONE,
-                                      StoryboardError, _lang_text)
+from core.lessons.scene_types import (ASPECTS, INTRO_TONE, LANGS, LessonScene,
+                                      LessonStoryboard, OUTRO_TONE, StoryboardError,
+                                      _lang_text, resolve_voice)
 from core.lessons.scenes import (_glm_scenes, _guide_scenes, _quiz_scenes,
                                  _scene_of_block, _school_scenes)
 
@@ -72,27 +72,37 @@ def _load_payload(source: Dict[str, Any], meta: LessonMeta) -> Dict[str, Any]:
     raise StoryboardError(f"الدرس «{meta.slug}» لم يعد موجوداً في {fpath.name}")
 
 
-def _lang_text(ar: str, en: str, lang: str, kind: str,
-               scene_warn: List[str]) -> tuple[str, str]:
-    """اختيار النص بالصدق اللغوي — en بلا حقل حقيقي يعيد العربي مع تحذير صريح."""
-    ar = str(ar or "").strip()
-    en = str(en or "").strip()
-    if lang == "en" and en:
-        return en, "en"
-    if lang == "en" and ar:
-        scene_warn.append(f"«{kind}» بلا نص إنجليزي حقيقي في الملف — عُرض العربي الأصلي "
-                          "بلا ترجمة مختلقة (Rule 27)")
-        return ar, "ar"
-    return ar, "ar"
-
+def _intro_outro_scenes(title: str, title_en: str, lang: str) -> tuple:
+    """مشهدتا الفتح والختام بنص نطق حقيقي غير فارغ (Wave 9C — إغلاق ثغرة
+    tts_text="" التي كانت تكسر الصوت العربي) — نص تحريري عام بلا ادعاءات."""
+    if lang == "en" and title_en:
+        intro = f"Welcome to the lesson: {title_en}. Let's go step by step."
+        outro = (f"You finished the lesson: {title_en}. Review the key points, "
+                 "try the practice questions, and share it with your classmates.")
+        sl = "en"
+    else:
+        intro = f"أهلاً بيك في درس «{title}». خلينا نبدأ خطوة بخطوة بأسلوب مبسط."
+        outro = (f"كده خلصنا درس «{title}». راجع النقاط الأساسية وجرّب أسئلة التطبيق، "
+                 "وشارك الدرس مع زمايلك.")
+        sl = "en" if lang == "en" else "ar"
+    from core.lessons.tts_normalizer import normalize_for_tts  # noqa: PLC0415
+    intro_sc = LessonScene("intro", "intro", INTRO_TONE,
+                           tts_text=normalize_for_tts(intro, "en" if sl == "en" else "ar"),
+                           screen_text=title, lang=sl)
+    outro_sc = LessonScene("outro", "outro", OUTRO_TONE,
+                           tts_text=normalize_for_tts(outro, "en" if sl == "en" else "ar"),
+                           screen_text=title, lang=sl)
+    return intro_sc, outro_sc
 
 
 def build_storyboard(source: Dict[str, Any], meta: LessonMeta, lang: str = "ar",
                      aspect: str = "16:9", include_questions: bool = True,
-                     max_questions: int = 2, simulator_route: str = "") -> LessonStoryboard:
-    """بناء الـ Storyboard من درس حقيقي — الواجهة الوحيدة للراوتر والاختبار."""
-    if lang not in ("ar", "en"):
-        raise StoryboardError(f"اللغة «{lang}» غير معروفة — المسموح: ar | en")
+                     max_questions: int = 2, simulator_route: str = "",
+                     voice: str = "") -> LessonStoryboard:
+    """بناء الـ Storyboard من درس حقيقي — الواجهة الوحيدة للراوتر والاختبار.
+    Wave 9C: lang يسمح بـ both (عربي + إنجليزي) والصوت يُختار صراحةً."""
+    if lang not in LANGS:
+        raise StoryboardError(f"اللغة «{lang}» غير معروفة — المسموح: {LANGS}")
     if aspect not in ASPECTS:
         raise StoryboardError(f"المقاس «{aspect}» غير معروف — المسموح: {ASPECTS}")
     payload = _load_payload(source, meta)
@@ -104,6 +114,7 @@ def build_storyboard(source: Dict[str, Any], meta: LessonMeta, lang: str = "ar",
         lesson_id=meta.lesson_id, source_id=str(source.get("id") or ""),
         brand_id=str(source.get("brand_id") or ""), lang=lang, aspect=aspect,
         title=title, title_en=str(les.get("titleEn") or ""),
+        voice=resolve_voice(voice, lang),
         warnings_ar=warn, question_count=len(payload.get("questions") or []),
         estimated_minutes=meta.estimated_minutes,
         simulator_route=str(simulator_route or "").strip(),
@@ -111,6 +122,9 @@ def build_storyboard(source: Dict[str, Any], meta: LessonMeta, lang: str = "ar",
     if lang == "en" and tl == "ar":
         warn.append("الدرس بلا عنوان إنجليزي حقيقي — التجربة الإنجليزية جزئية بصدق "
                     "(النصوص العربية الأصلية عُرضت كما هي، بلا ترجمة مختلقة — Rule 27)")
+    if lang == "both":
+        warn.append("وضع AR+EN: العناوين والمصطلحات القصيرة مزدوجة اللغة كما في الملف، "
+                    "والفقرات الطويلة تبقى عربية كما هي بصدق (بلا ترجمة مختلقة)")
 
     kind = payload["kind"]
     if kind == "school":
@@ -152,8 +166,8 @@ def build_storyboard(source: Dict[str, Any], meta: LessonMeta, lang: str = "ar",
     if sb.simulator_route:
         warn.append(f"ربط محاكي حي: {sb.simulator_route} — يُفتح من المحرر عند التصوير")
 
-    sb.scenes = [LessonScene("intro", "intro", INTRO_TONE, tts_text="", lang=tl)] + scenes \
-        + [LessonScene("outro", "outro", OUTRO_TONE, tts_text="", lang=tl)]
+    intro_sc, outro_sc = _intro_outro_scenes(sb.title, sb.title_en, lang)
+    sb.scenes = [intro_sc] + scenes + [outro_sc]
     sb.tone_presets_used = sorted({s.tone_preset for s in sb.scenes})
     return sb
 
@@ -181,6 +195,7 @@ def storyboard_from_dict(d: Dict[str, Any]) -> LessonStoryboard:
         aspect=str(d.get("aspect") or "16:9"),
         title=str(d.get("title") or ""),
         title_en=str(d.get("title_en") or ""),
+        voice=resolve_voice(str(d.get("voice") or ""), str(d.get("lang") or "ar")),
         scenes=scenes,
         warnings_ar=[str(w) for w in (d.get("warnings_ar") or [])],
         tone_presets_used=[str(t) for t in (d.get("tone_presets_used") or [])],
@@ -190,8 +205,8 @@ def storyboard_from_dict(d: Dict[str, Any]) -> LessonStoryboard:
         source_file=str(d.get("source_file") or ""))
     if not sb.lesson_id:
         raise StoryboardError("Storyboard بلا lesson_id — مرفوض (لا بناء بلا درس حقيقي)")
-    if sb.lang not in ("ar", "en"):
-        raise StoryboardError(f"اللغة «{sb.lang}» غير معروفة — المسموح: ar | en")
+    if sb.lang not in LANGS:
+        raise StoryboardError(f"اللغة «{sb.lang}» غير معروفة — المسموح: {LANGS}")
     if sb.aspect not in ASPECTS:
         raise StoryboardError(f"المقاس «{sb.aspect}» غير معروف — المسموح: {ASPECTS}")
     return sb

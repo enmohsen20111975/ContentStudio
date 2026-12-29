@@ -20,10 +20,21 @@ TONE_BY_BLOCK: Dict[str, str] = {
 INTRO_TONE, OUTRO_TONE = "confident_intro", "warm_cta"
 QUIZ_TONE, ANSWER_TONE = "quiz_hook", "confident_intro"
 EXAM_TRAP = {"ar": "فخ الامتحان!", "en": "Exam Trap!"}
-VOICE_BY_LANG = {"ar": "habibi-eg", "en": "en-US-AndrewNeural"}
+LANGS = ("ar", "en", "both")          # Wave 9C — both = عربي + إنجليزي معاً
+VOICE_BY_LANG = {"ar": "habibi-eg", "en": "en-US-AndrewNeural", "both": "habibi-eg"}
+# محرك edge-tts يُختار صراحةً من الواجهة — العربية له صوتان واضحان والإنجليزية واحد:
+EDGE_VOICES = {"ar": ("ar-EG-ShakirNeural", "ar-EG-SalmaNeural"),
+               "en": ("en-US-AndrewNeural",),
+               "both": ("ar-EG-ShakirNeural", "ar-EG-SalmaNeural")}
+VOICE_ENGINES = ("habibi-eg", "edge-tts")   # بلا محرك ثالث خفي (بلا تحويل صامت)
 ASPECTS = ("16:9", "9:16", "1:1")
 _QUIZ_THINKING_SEC = 2.5      # وقفة التفكير المقدسة في سيناريو السؤال
 _LETTERS_AR = ("أ", "ب", "ج", "د")
+# عناوين خطوات المثال المحلول الأربعة (Wave 9C — المخرج 2):
+WE_STEP_TITLES = {
+    "given": ("المعطيات", "Given"), "formula": ("القانون", "Formula"),
+    "substitution": ("التعويض", "Substitution"), "answer": ("الناتج النهائي", "Answer"),
+}
 
 
 class StoryboardError(ValueError):
@@ -39,6 +50,7 @@ class LessonScene:
     screen_text: str = ""
     screen_lines: List[str] = field(default_factory=list)
     formula: str = ""
+    steps: List[Dict[str, Any]] = field(default_factory=list)   # Wave 9C — worked-example
     options: List[str] = field(default_factory=list)
     correct_index: int = -1
     explanation: str = ""
@@ -60,6 +72,7 @@ class LessonStoryboard:
     aspect: str
     title: str
     title_en: str = ""
+    voice: str = ""              # Wave 9C — habibi-eg | edge-tts (اختيار صريح)
     scenes: List[LessonScene] = field(default_factory=list)
     warnings_ar: List[str] = field(default_factory=list)
     tone_presets_used: List[str] = field(default_factory=list)
@@ -89,9 +102,16 @@ def _split_sentences(text: str, limit: int = 3) -> List[str]:
 
 def _lang_text(ar: str, en: str, lang: str, kind: str,
                scene_warn: List[str]) -> Tuple[str, str]:
-    """اختيار النص بالصدق اللغوي — en بلا حقل حقيقي يعيد العربي مع تحذير صريح."""
+    """اختيار النص بالصدق اللغوي:
+    - en بلا حقل حقيقي يعيد العربي مع تحذير صريح (بلا ترجمة مختلقة).
+    - both (Wave 9C): النص القصير (عنوان/مصطلح) يُعرض عربي — English معاً،
+      والنص الطويل يبقى عربياً كما في الملف بصدق (العناوين هي مكان الازدواج)."""
     ar = str(ar or "").strip()
     en = str(en or "").strip()
+    if lang == "both" and ar and en and len(ar) + len(en) <= 120:
+        return f"{ar} — {en}", "both"
+    if lang == "both" and en and not ar:
+        return en, "en"
     if lang == "en" and en:
         return en, "en"
     if lang == "en" and ar:
@@ -99,3 +119,18 @@ def _lang_text(ar: str, en: str, lang: str, kind: str,
                           "بلا ترجمة مختلقة (Rule 27)")
         return ar, "ar"
     return ar, "ar"
+
+
+def resolve_voice(voice: str, lang: str) -> str:
+    """اختيار محرك الصوت صراحةً — ممنوع تحويل صامت لمحرك بديل (Rule 27).
+    habibi-eg: محلي GPU · edge-tts: يُحل إلى صوت edge حقيقي حسب اللغة."""
+    v = str(voice or "").strip()
+    if v and v not in VOICE_ENGINES:
+        raise StoryboardError(
+            f"الصوت «{v}» غير معروف — المسموح صراحةً: {VOICE_ENGINES}")
+    if not v:
+        return VOICE_BY_LANG.get(lang, "habibi-eg")
+    if v == "edge-tts":
+        voices = EDGE_VOICES.get(lang or "ar") or EDGE_VOICES["ar"]
+        return voices[0]
+    return "habibi-eg"

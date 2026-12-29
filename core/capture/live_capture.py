@@ -163,6 +163,11 @@ class LiveCaptureDriver:
         self._context = self._browser.new_context(**ctx_kwargs)
         self._page = self._context.new_page()
 
+    @property
+    def page(self):
+        """الصفحة الحية — للمسجّل الإطاري (Wave 9C) ومسجل حركة المحاكي."""
+        return self._page
+
     def goto(self, path: str, wait_ms: int = DEFAULT_GOTO_WAIT_MS) -> None:
         try:
             # domcontentloaded بدل networkidle — لأن المواقع الحية (SSE/Polling مثل invist.m2y.net) لا تهدأ أبداً

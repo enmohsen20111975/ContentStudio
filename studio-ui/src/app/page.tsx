@@ -1,11 +1,15 @@
 'use client';
 /**
- * page.tsx — غلاف الاستوديو: شريط علوي + ستة تبويبات
- * (مدير التسويق / مصنع اليوم / مشاريعي والمصادر / المحرر اليدوي / معمل الجولات 9A / مصنع الدروس 9B)
- * + فوتر ثابت أسفل الشاشة (mt-auto) يُدفع طبيعياً عند طول المحتوى.
+ * page.tsx — غلاف الاستوديو: شريط علوي + 3 تبويبات نظيفة (Wave 9C — المخرج 7)
+ * ============================================================================
+ * 1. المصادر والمحتوى   — اختيار المشروع + إعدادات المصادر + تصفّح الدروس/الشاشات.
+ * 2. مصنع الفيديو       — مبدّل واضح: درس تعليمي | جولة شاشة حية | إعلان تسويقي
+ *                         (يجمع LessonsStudio + WalkthroughLab + Marketing/Daily).
+ * 3. المحرر والتصدير    — المحرر اليدوي (Wave 8) + فصول الفيديو (chapters/vtt/youtube).
+ * لا وظيفة حُذفت: كل مكوّن من الستة السابقة ما زال مستخدماً — الترتيب فقط أُبسّط.
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Clapperboard, Compass, Factory, FolderKanban, GraduationCap, Megaphone } from 'lucide-react';
+import { Clapperboard, FolderKanban, GraduationCap, Megaphone, Compass } from 'lucide-react';
 import { toast } from 'sonner';
 import { StudioBar } from '@/components/studio/StudioBar';
 import { StudioEditor } from '@/components/studio/StudioEditor';
@@ -15,6 +19,7 @@ import { MarketingDirectorHub } from '@/components/studio/MarketingDirectorHub';
 import { ProjectSourcesHub } from '@/components/studio/ProjectSourcesHub';
 import { WalkthroughLabPanel } from '@/components/studio/WalkthroughLabPanel';
 import { LessonsStudioPanel } from '@/components/studio/LessonsStudioPanel';
+import { ChaptersPanel } from '@/components/studio/ChaptersPanel';
 import { useStudioPipeline } from '@/lib/use-studio-pipeline';
 import { useLiveConsole } from '@/lib/use-live-console';
 import { useMarketing } from '@/lib/use-marketing';
@@ -22,17 +27,19 @@ import { createScene, createTextElement, normalizeAdProjectDoc, type AdProjectDo
 import type { FactoryPrefill } from '@/lib/use-sources';
 import { cn } from '@/lib/utils';
 
-type TabId = 'marketing' | 'factory' | 'sources' | 'editor' | 'walkthrough' | 'lessons';
+type TabId = 'sources' | 'factory' | 'export';
+type VideoMode = 'lesson' | 'walkthrough' | 'marketing';
 
 const TABS: { id: TabId; label: string; icon: React.ReactNode }[] = [
-  { id: 'marketing', label: 'مدير التسويق', icon: <Megaphone className="w-4 h-4" /> },
-  { id: 'factory', label: 'مصنع اليوم', icon: <Factory className="w-4 h-4" /> },
-  { id: 'sources', label: 'مشاريعي والمصادر', icon: <FolderKanban className="w-4 h-4" /> },
-  { id: 'editor', label: 'المحرر اليدوي', icon: <Clapperboard className="w-4 h-4" /> },
-  // Wave 9A — معمل الجولات الحية من الكود (قراءة فقط + تصوير — دون كسر أي تبويب موجود)
-  { id: 'walkthrough', label: 'معمل الجولات', icon: <Compass className="w-4 h-4" /> },
-  // Wave 9B — مصنع الدروس: الدروس الحقيقية → فيديوهات مكتوبة على الشاشة بنبرات وهوية كاملة
-  { id: 'lessons', label: 'مصنع الدروس', icon: <GraduationCap className="w-4 h-4" /> },
+  { id: 'sources', label: '1. المصادر والمحتوى', icon: <FolderKanban className="w-4 h-4" /> },
+  { id: 'factory', label: '2. مصنع الفيديو', icon: <GraduationCap className="w-4 h-4" /> },
+  { id: 'export', label: '3. المحرر والتصدير', icon: <Clapperboard className="w-4 h-4" /> },
+];
+
+const VIDEO_MODES: { id: VideoMode; label: string; icon: React.ReactNode }[] = [
+  { id: 'lesson', label: 'درس تعليمي', icon: <GraduationCap className="w-4 h-4" /> },
+  { id: 'walkthrough', label: 'جولة شاشة حية', icon: <Compass className="w-4 h-4" /> },
+  { id: 'marketing', label: 'إعلان تسويقي', icon: <Megaphone className="w-4 h-4" /> },
 ];
 
 /** مستند البداية — بنية جاهزة بلا أي بيانات مختلقة (نص تحريري فقط). */
@@ -62,7 +69,8 @@ export default function StudioPage() {
   const pipeline = useStudioPipeline();
   const marketing = useMarketing();
   const liveConsole = useLiveConsole(); // Wave 5 — الكونسول الحي الموحّد
-  const [tab, setTab] = useState<TabId>('marketing');
+  const [tab, setTab] = useState<TabId>('sources');
+  const [videoMode, setVideoMode] = useState<VideoMode>('lesson');
   const [editorDoc, setEditorDoc] = useState<AdProjectDoc>(seedDoc);
 
   // الكونسول الحي: أي مهمة جارية (ريندر أو تلقائي) تفتح الدرج وتغذيه لحظياً
@@ -84,10 +92,10 @@ export default function StudioPage() {
 
   const openInEditor = useCallback((doc: AdProjectDoc) => {
     setEditorDoc(doc);
-    setTab('editor');
+    setTab('export');
   }, []);
 
-  /** تحويل فكرة من «مشاريعي والمصادر» إلى مشروع جاهز في مصنع اليوم. */
+  /** تحويل فكرة من «المصادر والمحتوى» إلى مشروع جاهز في مصنع اليوم. */
   const convertToFactory = useCallback((prefill: FactoryPrefill) => {
     pipeline.setBrandId(prefill.brandId);
     pipeline.setAspect(prefill.aspect);
@@ -95,39 +103,70 @@ export default function StudioPage() {
     pipeline.setBrief(prefill.brief);
     pipeline.setAttachedAssets(prefill.assets);
     setTab('factory');
+    setVideoMode('marketing');
     toast.success(
-      `جاهز في مصنع اليوم: ${prefill.topic}\n` +
+      `جاهز في مصنع الفيديو: ${prefill.topic}\n` +
       (prefill.assets.length ? `أُرفقت ${prefill.assets.length} أصول من مكتبة المشروع` : 'بدون أصول مرفقة'));
   }, [pipeline]);
 
   const main = useMemo(() => {
-    if (tab === 'marketing') {
-      // Wave 8 — زر الجسر الذهبي: «افتح الفكرة في المحرر اليدوي» من غرفة المخرج
-      return <MarketingDirectorHub c={marketing} consoleCtl={liveConsole} onOpenInEditor={openInEditor} />;
-    }
-    if (tab === 'editor') {
-      return <StudioEditor doc={editorDoc} onDocChange={onEditorDocChange} />;
-    }
     if (tab === 'sources') {
       return <ProjectSourcesHub pipeline={pipeline} onConvertToFactory={convertToFactory} />;
     }
-    if (tab === 'walkthrough') {
-      // Wave 9A — معمل الجولات: يفتح نتاجه مباشرة في المحرر اليدوي (openInEditor موجود)
-      return <WalkthroughLabPanel onOpenInEditor={openInEditor} />;
+    if (tab === 'factory') {
+      // Wave 9C — لوحة موحّدة بمبدّل واضح: درس تعليمي | جولة شاشة حية | إعلان تسويقي
+      return (
+        <div className="space-y-4 max-w-6xl mx-auto">
+          <div className="flex flex-wrap items-center gap-1.5 rounded-lg border border-zinc-800 bg-black/30 p-1.5 w-fit">
+            {VIDEO_MODES.map((m) => (
+              <button
+                key={m.id}
+                onClick={() => setVideoMode(m.id)}
+                aria-current={videoMode === m.id ? 'true' : undefined}
+                className={cn(
+                  'flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-bold transition-colors',
+                  videoMode === m.id
+                    ? 'bg-emerald-600/20 text-emerald-300 border border-emerald-700/60'
+                    : 'text-zinc-400 border border-transparent hover:text-zinc-200 hover:bg-zinc-800/60',
+                )}
+              >
+                {m.icon}
+                {m.label}
+              </button>
+            ))}
+          </div>
+          {videoMode === 'lesson' && (
+            // Wave 9B/9C — مصنع الدروس: يفتح الدرس في المحرر باللوجو والنبرات
+            <LessonsStudioPanel onOpenInEditor={openInEditor} />
+          )}
+          {videoMode === 'walkthrough' && (
+            // Wave 9A — معمل الجولات: يفتح نتاجه مباشرة في المحرر اليدوي
+            <WalkthroughLabPanel onOpenInEditor={openInEditor} />
+          )}
+          {videoMode === 'marketing' && (
+            <div className="space-y-4">
+              <MarketingDirectorHub c={marketing} consoleCtl={liveConsole} onOpenInEditor={openInEditor} />
+              <DailyFactoryHub pipeline={pipeline} onOpenInEditor={openInEditor} />
+            </div>
+          )}
+        </div>
+      );
     }
-    if (tab === 'lessons') {
-      // Wave 9B — مصنع الدروس: يفتح الدرس في المحرر اليدوي باللوجو والنبرات
-      return <LessonsStudioPanel onOpenInEditor={openInEditor} />;
-    }
-    return <DailyFactoryHub pipeline={pipeline} onOpenInEditor={openInEditor} />;
-  }, [convertToFactory, editorDoc, liveConsole, marketing, onEditorDocChange, openInEditor, pipeline, tab]); // tab يغطي walkthrough أيضاً
+    // المحرر والتصدير — Wave 8 + فصول الفيديو (Wave 9C)
+    return (
+      <div className="space-y-4">
+        <StudioEditor doc={editorDoc} onDocChange={onEditorDocChange} />
+        <ChaptersPanel />
+      </div>
+    );
+  }, [convertToFactory, editorDoc, liveConsole, marketing, onEditorDocChange, openInEditor, pipeline, tab, videoMode]);
 
   return (
     <div className="min-h-screen flex flex-col ad-studio-bg">
       {/* الشريط العلوي الثابت */}
       <header className="sticky top-0 z-40">
         <StudioBar p={pipeline} />
-        {/* شريط التبويبات */}
+        {/* شريط التبويبات — 3 شاشات نظيفة */}
         <nav
           aria-label="تبويبات الاستوديو"
           className="flex items-center gap-1 px-3 py-1.5 border-b border-zinc-800 ad-studio-bg"

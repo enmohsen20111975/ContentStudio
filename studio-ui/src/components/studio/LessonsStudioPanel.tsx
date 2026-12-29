@@ -53,12 +53,13 @@ interface Identity {
 interface LessonScene {
   id: string; kind: string; tone_preset: string; tts_text: string;
   screen_text: string; screen_lines: string[]; formula: string;
+  steps?: { key: string; title_ar: string; title_en: string; text: string }[];
   options: string[]; correct_index: number; explanation: string; reference: string;
   duration_hint_sec: number; warnings_ar: string[]; lang: string;
 }
 interface Storyboard {
   lesson_id: string; source_id: string; brand_id: string; lang: string; aspect: string;
-  title: string; title_en: string; scenes: LessonScene[]; warnings_ar: string[];
+  title: string; title_en: string; voice: string; scenes: LessonScene[]; warnings_ar: string[];
   tone_presets_used: string[]; question_count: number; estimated_minutes: number;
   simulator_route: string; source_file: string;
 }
@@ -73,6 +74,12 @@ const KIND_LABEL: Record<string, string> = {
   answer: 'إجابة', mind_map: 'خريطة ذهنية', diagram: 'مخطط',
 };
 
+/** Wave 9C — محركا الصوت بخيارات صادقة واضحة (بلا تحويل صامت): */
+const VOICE_OPTIONS = [
+  { id: 'habibi-eg', label: 'habibi-eg — محلي GPU (يستخدم media/voices/tone_<preset>.mp3 إن وُجد)' },
+  { id: 'edge-tts', label: 'edge-tts — ShakirNeural/SalmaNeural للعربية، AndrewNeural للإنجليزية' },
+];
+
 export function LessonsStudioPanel({ onOpenInEditor }: {
   onOpenInEditor: (doc: AdProjectDoc) => void;
 }) {
@@ -82,7 +89,8 @@ export function LessonsStudioPanel({ onOpenInEditor }: {
   const [catalog, setCatalog] = useState<CatalogResponse | null>(null);
   const [loadingCatalog, setLoadingCatalog] = useState(false);
   const [selected, setSelected] = useState<LessonMeta | null>(null);
-  const [lang, setLang] = useState<'ar' | 'en'>('ar');
+  const [lang, setLang] = useState<'ar' | 'en' | 'both'>('ar');
+  const [voice, setVoice] = useState<'habibi-eg' | 'edge-tts'>('habibi-eg');
   const [aspect, setAspect] = useState<'16:9' | '9:16' | '1:1'>('16:9');
   const [includeQuestions, setIncludeQuestions] = useState(true);
   const [simRoute, setSimRoute] = useState('');
@@ -138,7 +146,7 @@ export function LessonsStudioPanel({ onOpenInEditor }: {
       const res = await fetch(`${BACKEND}/lessons/storyboard`, {
         method: 'POST', headers: { 'content-type': 'application/json' },
         body: JSON.stringify({
-          source_id: sourceId, lesson_id: selected.lesson_id, lang, aspect,
+          source_id: sourceId, lesson_id: selected.lesson_id, lang, voice, aspect,
           include_questions: includeQuestions, simulator_route: simRoute,
         }),
       });
@@ -151,7 +159,7 @@ export function LessonsStudioPanel({ onOpenInEditor }: {
     } catch (e) {
       toast.error((e as Error).message);
     } finally { setBuilding(false); }
-  }, [selected, sourceId, lang, aspect, includeQuestions, simRoute]);
+  }, [selected, sourceId, lang, voice, aspect, includeQuestions, simRoute]);
 
   const updateScene = (idx: number, patch: Partial<LessonScene>) => {
     if (!storyboard) return;
@@ -384,14 +392,26 @@ export function LessonsStudioPanel({ onOpenInEditor }: {
               <Sparkles className="w-4 h-4 text-amber-500" />
               بناء فيديو الدرس: «{selected.title_ar}»
             </Label>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
               <div className="space-y-1.5">
                 <Label className="text-xs text-zinc-300">اللغة</Label>
-                <Select value={lang} onValueChange={(v) => setLang(v as 'ar' | 'en')}>
+                <Select value={lang} onValueChange={(v) => setLang(v as 'ar' | 'en' | 'both')}>
                   <SelectTrigger className="text-xs ad-studio-surface border-zinc-800"><SelectValue /></SelectTrigger>
                   <SelectContent>
                     <SelectItem value="ar">AR — عربي مصري</SelectItem>
                     <SelectItem value="en">EN — تجربة سريعة</SelectItem>
+                    <SelectItem value="both">AR+EN — عربي وإنجليزي معاً</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-xs text-zinc-300">الصوت</Label>
+                <Select value={voice} onValueChange={(v) => setVoice(v as 'habibi-eg' | 'edge-tts')}>
+                  <SelectTrigger className="text-xs ad-studio-surface border-zinc-800"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    {VOICE_OPTIONS.map((v) => (
+                      <SelectItem key={v.id} value={v.id} className="text-[10px]">{v.label}</SelectItem>
+                    ))}
                   </SelectContent>
                 </Select>
               </div>

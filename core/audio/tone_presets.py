@@ -1,9 +1,11 @@
-"""core/audio/tone_presets.py — نبرات صوت المشاهد (Wave 9B — المخرج 3).
+"""core/audio/tone_presets.py — نبرات صوت المشاهد (Wave 9B — محدّث Wave 9C).
 ================================================================================
-8 نبرات قياسية بمُعاملات حرفية من تكليف Wave 9B — كل مشهد في مصنع الدروس
-يحمل نبرة واحدة تتحول إلى معاملات CLI حقيقية لـ habibi-tts_infer-cli
-(--speed / --cfg_strength / --nfe_step / -d / --remove_silence) أو معدل rate
-لـ edge-tts عند lang="en" (بلا تحويل صامت لأي محرك بديل — الفشل صريح).
+8 نبرات قياسية بمُعاملات حرفية — القيم الجديدة من تكليف Wave 9C (ديناميكية
+أكثر حيوية بين المشاهد: سرعة + وقفات + وسم مؤثر صوتي ناعم sfx_in):
+  confident_intro(1.08) · slow_formula(0.86) · step_by_step(0.95)
+  urgent_tip(1.12 + alert_ping) · quiz_hook(1.06 + chime) · warm_cta(1.04)
+كل مشهد يحمل نبرة واحدة تتحول إلى معاملات CLI حقيقية لـ habibi-tts_infer-cli
+أو معدل rate لـ edge-tts عند اختياره صراحةً (بلا تحويل صامت — الفشل صريح).
 
 الصوت المرجعي لكل نبرة اختياري: `media/voices/tone_<preset>.mp3` + `.txt` —
 غيابه لا يفشل (رجوع صادق للمرجع الافتراضي للمذيع) ويُذكر في resolve_ref.
@@ -33,6 +35,7 @@ class TonePreset:
     pause_before_ms: int
     pause_after_ms: int
     remove_silence: bool = False
+    sfx_in: str = ""             # Wave 9C — مؤثر ناعم قبل الكلام: chime | alert_ping | whoosh
     note_ar: str = ""
 
     @property
@@ -44,40 +47,40 @@ class TonePreset:
         return VOICES_DIR / f"tone_{self.name}.txt"
 
 
-# النبرات القياسية — القيم الحرفية من التكليف (مقدّسة، لا تعديل بلا موافقة المالك)
+# النبرات القياسية — القيم الحرفية من تكليف Wave 9C (مقدّسة، لا تعديل بلا موافقة المالك)
 TONE_PRESETS: Dict[str, TonePreset] = {
     "confident_intro": TonePreset(
-        "confident_intro", speed=1.02, cfg_strength=2.1, nfe_step=32, dialect="EGY",
-        pause_before_ms=150, pause_after_ms=350,
-        note_ar="افتتاحية واثقة: كارت اللوجو والعنوان والرابط"),
+        "confident_intro", speed=1.08, cfg_strength=2.1, nfe_step=32, dialect="EGY",
+        pause_before_ms=150, pause_after_ms=300,
+        note_ar="افتتاحية واثقة سريعة الإيقاع: كارت اللوجو والعنوان والرابط"),
     "calm_explain": TonePreset(
         "calm_explain", speed=0.98, cfg_strength=1.9, nfe_step=32, dialect="EGY",
         pause_before_ms=100, pause_after_ms=300,
         note_ar="شرح هادئ: فقرات الشرح والتشبيهات"),
     "slow_formula": TonePreset(
-        "slow_formula", speed=0.88, cfg_strength=2.0, nfe_step=40, dialect="EGY",
-        pause_before_ms=300, pause_after_ms=600,
-        note_ar="معادلة بخط كبير — نطق بطيق مع وقفات طويلة"),
+        "slow_formula", speed=0.86, cfg_strength=2.0, nfe_step=40, dialect="EGY",
+        pause_before_ms=350, pause_after_ms=650,
+        note_ar="معادلة بخط كبير — نطق بطيق مع وقفات أطول للهضم"),
     "step_by_step": TonePreset(
-        "step_by_step", speed=0.94, cfg_strength=2.0, nfe_step=32, dialect="EGY",
+        "step_by_step", speed=0.95, cfg_strength=2.0, nfe_step=32, dialect="EGY",
         pause_before_ms=200, pause_after_ms=450,
-        note_ar="مثال محلول بخطوات مرقّمة"),
+        note_ar="مثال محلول بخطوات مرقّمة مع وقفة بعد كل خطوة"),
     "urgent_tip": TonePreset(
-        "urgent_tip", speed=1.06, cfg_strength=2.3, nfe_step=32, dialect="EGY",
-        pause_before_ms=350, pause_after_ms=400,
-        note_ar="فخ الامتحان! — كارت كهرماني بنبرة عاجلة"),
+        "urgent_tip", speed=1.12, cfg_strength=2.3, nfe_step=32, dialect="EGY",
+        pause_before_ms=250, pause_after_ms=450, sfx_in="alert_ping",
+        note_ar="فخ الامتحان! — كارت كهرماني بنبرة عاجلة + تنبيه ناعم قبل الكلام"),
     "quiz_hook": TonePreset(
-        "quiz_hook", speed=1.03, cfg_strength=2.2, nfe_step=32, dialect="EGY",
-        pause_before_ms=250, pause_after_ms=900,
-        note_ar="سؤال + اختيارات + وقفة تفكير 2.5 ثانية"),
+        "quiz_hook", speed=1.06, cfg_strength=2.2, nfe_step=32, dialect="EGY",
+        pause_before_ms=250, pause_after_ms=1400, sfx_in="chime",
+        note_ar="سؤال + اختيارات + وقفة تفكير 2.5 ثانية + رنين ناعم لجذب الانتباه"),
     "crisp_recap": TonePreset(
         "crisp_recap", speed=1.05, cfg_strength=2.15, nfe_step=32, dialect="EGY",
         pause_before_ms=120, pause_after_ms=280,
-        note_ar="قوائم متحركة وخلاصات سريعة (النبرة السابعة — معاملات مكملة)"),
+        note_ar="قوائم متحركة وخلاصات سريعة"),
     "warm_cta": TonePreset(
-        "warm_cta", speed=0.97, cfg_strength=1.85, nfe_step=32, dialect="EGY",
-        pause_before_ms=200, pause_after_ms=500,
-        note_ar="ختام دافئ: CTA + الرابط الرسمي + إخلاء المسؤولية (الثامنة — معاملات مكملة)"),
+        "warm_cta", speed=1.04, cfg_strength=1.85, nfe_step=32, dialect="EGY",
+        pause_before_ms=200, pause_after_ms=300,
+        note_ar="ختام دافئ: CTA + الرابط الرسمي + إخلاء المسؤولية"),
 }
 
 
@@ -96,7 +99,7 @@ def list_presets() -> List[Dict[str, object]]:
         {"name": p.name, "speed": p.speed, "cfg_strength": p.cfg_strength,
          "nfe_step": p.nfe_step, "dialect": p.dialect,
          "pause_before_ms": p.pause_before_ms, "pause_after_ms": p.pause_after_ms,
-         "remove_silence": p.remove_silence, "note_ar": p.note_ar,
+         "remove_silence": p.remove_silence, "sfx_in": p.sfx_in, "note_ar": p.note_ar,
          "has_custom_ref": p.ref_audio_candidate.is_file()}
         for p in TONE_PRESETS.values()]
 

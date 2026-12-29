@@ -8,6 +8,10 @@
   (`_find_local_chrome_executable`) وحماية جلسة `storage_state` وحارس SSRF
   (`resolve_origin`) والـ viewport والتحويل webm→mp4 (`webm_to_mp4`) — نسخة
   واحدة فقط. هذا الملف يضيف حصراً: `element_bbox/hover/fill` + التوقيت الحي.
+- **Wave 9C — بلا ffmpeg من Playwright:** غياب `ms-playwright/ffmpeg-*`
+  لا يقتل التسجيل بعد اليوم — يتحول تلقائياً إلى التقاط إطارات PNG سريعة عبر
+  `FrameGrabber` (من live_motion_recorder — نسخة واحدة) وتجميعها بـ ffmpeg
+  النظام حصراً (h264 yuv420p) — ممنوع تحميل ffmpeg من Playwright إطلاقاً.
 - **منع SSRF من التصميم:** الأصل حصراً من `ProjectSource.live_url` المسجّل —
   كل مسار goto يُحل على هذا الأصل، لا مضيف من الـ ShotList إطلاقاً.
 - **Rule 27 (فشل صريح):** عنصر غائب في DOM الحي ← `ok: false` مع سبب عربي واضح
@@ -30,6 +34,9 @@ from core.capture.live_capture import (
     LiveCaptureDriver, LiveCaptureError, MissingElementError,
     capture_dir, public_rel_url, resolve_origin, validate_viewport, webm_to_mp4,
 )
+from core.capture.live_motion_recorder import (FrameGrabber,
+                                               frames_to_mp4,
+                                               playwright_ffmpeg_available)
 from core.director.shotlist_planner import validate_shotlist
 from core.harvester.sources import resolve_route_url
 
@@ -145,9 +152,15 @@ def execute_shotlist(source: Dict[str, Any], shotlist: Dict[str, Any],
     out_dir.mkdir(parents=True, exist_ok=True)
     (out_dir / "shotlist.json").write_text(
         json.dumps(shotlist, ensure_ascii=False, indent=2), encoding="utf-8")
-    video_tmp = out_dir / "recording_tmp"
+    # Wave 9C — ffmpeg الخاص بـ Playwright مفقود؟ → تسجيل إطاري بلا record_video_dir
+    pw_video = playwright_ffmpeg_available()
+    video_tmp = out_dir / "recording_tmp" if pw_video else None
+    frames_dir = out_dir / "frames"
     driver = WalkthroughDriver(origin, viewport_name, record_video_dir=video_tmp,
                                source_id=str(source.get("id") or ""))
+    grab = None if pw_video else FrameGrabber(driver, frames_dir)
+    if grab:
+        _log("ffmpeg الخاص بـ Playwright غائب — التسجيل إطاري (PNG سريعة + ffmpeg النظام)")
     events: List[Dict[str, Any]] = []
     t0 = time.monotonic()
     try:
@@ -163,6 +176,8 @@ def execute_shotlist(source: Dict[str, Any], shotlist: Dict[str, Any],
                     ev["shot_t_start_ms"] = start_ms
                     shot_started = True
                 events.append(ev)
+                if grab:
+                    grab.snap(120)   # إطار بعد كل فعل — حركة حقيقية موثّقة زمنياً
                 _log(f"{shot.get('id')} ← {ev['action']} "
                      f"({'✓' if ev['ok'] else '✗ ' + ev['note_ar'][:80]})")
             events.append({"shot_id": str(shot.get("id") or ""), "action": "shot_end",
@@ -171,10 +186,10 @@ def execute_shotlist(source: Dict[str, Any], shotlist: Dict[str, Any],
                            "note_ar": "نهاية اللقطة — تقسيم المقاطع يعتمد على هذا الحدث"})
     finally:
         webm = driver.close()  # إطلاق الفيديو دائماً — إغلاق واحد بلا تسريب متصفح
-    shutil.rmtree(video_tmp, ignore_errors=True)
+    shutil.rmtree(video_tmp, ignore_errors=True) if video_tmp else None
 
     video_info: Dict[str, Any] = {"file": None, "url": None, "codec": None}
-    if webm and Path(webm).exists():
+    if pw_video and webm and Path(webm).exists():
         mp4 = webm_to_mp4(Path(webm), out_dir / "walkthrough.mp4")
         if mp4:
             video_info = {"file": mp4.name, "url": public_rel_url(out_dir, mp4.name),
@@ -184,6 +199,15 @@ def execute_shotlist(source: Dict[str, Any], shotlist: Dict[str, Any],
             shutil.move(str(webm), out_dir / webm_name)
             video_info = {"file": webm_name, "url": public_rel_url(out_dir, webm_name),
                           "codec": "webm (ffmpeg غير متاح — تحويل صادق مؤجل)"}
+    elif grab is not None:
+        mp4 = frames_to_mp4(frames_dir, out_dir / "walkthrough.mp4", fps=15)
+        if mp4:
+            video_info = {"file": mp4.name, "url": public_rel_url(out_dir, mp4.name),
+                          "codec": "h264 yuv420p (تسجيل إطاري — بلا ffmpeg من Playwright)"}
+        else:
+            video_info = {"file": None, "url": None, "codec": None,
+                          "note_ar": f"{grab.count} إطار PNG محفوظة في frames/ — "
+                                     "ffmpeg النظام غائب فلا فيديو (بصدق)"}
     else:
         video_info["note_ar"] = "لم يُنتج Playwright ملف فيديو — الأحداث محفوظة بصدق بلا فيديو"
 
@@ -201,7 +225,8 @@ def execute_shotlist(source: Dict[str, Any], shotlist: Dict[str, Any],
         "events": events,
     }
     (out_dir / "events.json").write_text(
-        json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+        json.dumps(payload | ({"frames": grab.count} if grab is not None else {}),
+                   ensure_ascii=False, indent=2), encoding="utf-8")
     _log(f"اكتمل التسجيل: {payload['ok_count']} نجاح / {payload['failed_count']} فشل صادق — "
          f"{video_info.get('file') or 'بلا فيديو'}")
     return payload

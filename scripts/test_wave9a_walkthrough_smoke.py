@@ -605,9 +605,11 @@ def main() -> int:
                   for p in ("blueprints/", "plan", "record", "open-in-editor")), "")
         check("اللوحة تفتح المحرر عبر normalizeAdProjectDoc + onOpenInEditor",
               "normalizeAdProjectDoc(d.editor_doc)" in panel and "onOpenInEditor" in panel, "")
-        check("تبويب «معمل الجولات» مضاف دون حذف التبويبات الأربعة",
-              all(t in page_src for t in ("'marketing'", "'factory'", "'sources'", "'editor'", "'walkthrough'"))
-              and "WalkthroughLabPanel" in page_src, "")
+        # Wave 9C — الواجهة اختصرت إلى 3 تبويبات، ومعمل الجولات أصبح نمطاً داخل
+        # «مصنع الفيديو» (درس تعليمي | جولة شاشة حية | إعلان تسويقي) بلا فقدان الوظيفة.
+        check("«جولة شاشة حية» نمط داخل مصنع الفيديو واللوحة مستدعاة دون فقدان",
+              "جولة شاشة حية" in page_src and "WalkthroughLabPanel" in page_src
+              and "type TabId = 'sources' | 'factory' | 'export';" in page_src, "")
         panel_lines = len(panel.split("\n"))
         check(f"سقف SRP: اللوحة ≤ 400 سطر ({panel_lines})", panel_lines <= 400, "")
 

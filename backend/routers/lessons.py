@@ -1,4 +1,4 @@
-"""backend/routers/lessons.py — راوتر مصنع الدروس (Wave 9B — المخرج 4).
+"""backend/routers/lessons.py — راوتر مصنع الدروس (Wave 9B — محدّث Wave 9C).
 ================================================================================
 الخط المتكامل بضغطات: فهرس الدروس الحقيقية ← معاينة/تحرير المشاهد ← فتح في
 المحرر اليدوي مع الهوية الكاملة (لوجو + اسم + رابط + ألوان) والنبرات المحفوظة:
@@ -8,9 +8,12 @@
                                              (قراءة فقط + حارس traversal صارم)
   GET  /api/lessons/tones                  — النبرات الثمانية القياسية
   POST /api/lessons/storyboard             — درس واحد → LessonStoryboard
-                                             (lang/aspect/أسئلة/ربط محاكي)
+                                             (lang ar|en|both / صوت صريح /
+                                              أسئلة / ربط محاكي)
   POST /api/lessons/open-in-editor         — Storyboard (بعد تعديلات المستخدم)
                                              → مستند المحرر اليدوي (Wave 8)
+  GET  /api/lessons/chapters/{slug}        — فصول الفيديو الثلاثة (Wave 9C):
+                                             chapters.json + vtt + youtube
 
 كل الفشل صادق وواضح بالعربية (Rule 27) — بلا نجاح مزيّف ولا بيانات مختلقة.
 """
@@ -23,17 +26,21 @@ from fastapi import APIRouter, HTTPException
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
+from core.audio.tone_presets import TonePresetError, list_presets
 from core.brands.identity import IdentityError, resolve_identity
 from core.lessons.catalog import CatalogError, find_lesson, list_catalog
+from core.lessons.chapters_export import load_chapters
 from core.lessons.honesty import HonestyError
 from core.lessons.storyboard_builder import (StoryboardError, build_storyboard,
                                              lesson_storyboard_to_editor_project,
                                              storyboard_from_dict)
-from core.audio.tone_presets import TonePresetError, list_presets
 
 from core.harvester import sources as src_reg
 
 lessons_router = APIRouter(prefix="/api/lessons", tags=["lessons"])
+
+ROOT = Path(__file__).resolve().parent.parent.parent
+MEDIA_EXPORT_DIR = ROOT / "media" / "export"
 
 _LOGO_MIME = {".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png",
               ".webp": "image/webp", ".gif": "image/gif", ".svg": "image/svg+xml"}
@@ -98,11 +105,12 @@ def tones() -> Dict[str, Any]:
 class StoryboardRequest(BaseModel):
     source_id: str
     lesson_id: str
-    lang: str = Field(default="ar", pattern="^(ar|en)$")
+    lang: str = Field(default="ar", pattern="^(ar|en|both)$")
     aspect: str = Field(default="16:9", pattern="^(16:9|9:16|1:1)$")
     include_questions: bool = True
     max_questions: int = Field(default=2, ge=0, le=4)
     simulator_route: str = ""
+    voice: str = Field(default="", pattern="^(habibi-eg|edge-tts)?$")
 
 
 @lessons_router.post("/storyboard")
@@ -117,7 +125,8 @@ def storyboard(req: StoryboardRequest) -> Dict[str, Any]:
         sb = build_storyboard(source, meta, lang=req.lang, aspect=req.aspect,
                               include_questions=req.include_questions,
                               max_questions=req.max_questions,
-                              simulator_route=req.simulator_route)
+                              simulator_route=req.simulator_route,
+                              voice=req.voice)
     except (StoryboardError, HonestyError) as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     return {"storyboard": sb.to_dict(),
@@ -147,3 +156,18 @@ def open_in_editor(req: OpenInEditorRequest) -> Dict[str, Any]:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     project["aspect"] = sb.aspect
     return project
+
+
+@lessons_router.get("/chapters/{slug}")
+def chapters(slug: str) -> Dict[str, Any]:
+    """فصول الفيديو الثلاثة (Wave 9C — المخرج 5): chapters.json + vtt +
+    youtube_timestamps من media/export — روابط تحميل عبر البروكسي القانوني."""
+    try:
+        data = load_chapters(slug, MEDIA_EXPORT_DIR)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    if not data.get("found"):
+        raise HTTPException(status_code=404, detail=(
+            f"لا فصول محفوظة للدرس «{slug}» في media/export — صدّر الفيديو أولاً "
+            "من سكريبت الأتمتة أو المحرر"))
+    return data

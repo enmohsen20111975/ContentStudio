@@ -95,7 +95,7 @@ def _content_scene(sb: LessonStoryboard, s: LessonScene, identity: Any) -> Dict[
                 "durationInFrames": max(30, int(s.duration_hint_sec * 30)),
                 "elements": els, "narration": s.tts_text, "text": title,
                 "tone": s.tone_preset, "transition": "wipe"}
-    # heading / paragraph / list / key-points / worked-example
+    # heading / paragraph / list / key-points
     els.append(_text_el(title, 280, 50, primary, 900))
     for i, ln in enumerate(s.screen_lines[:5]):
         els.append(_text_el(ln, 560 + i * 170, 34, "#e2e8f0", 600, entrance="fade"))
@@ -106,6 +106,36 @@ def _content_scene(sb: LessonStoryboard, s: LessonScene, identity: Any) -> Dict[
             "durationInFrames": max(30, int(s.duration_hint_sec * 30)),
             "elements": els, "narration": s.tts_text, "text": title,
             "tone": s.tone_preset, "transition": "fade"}
+
+
+def _worked_scene(sb: LessonStoryboard, s: LessonScene, identity: Any) -> Dict[str, Any]:
+    """مثال محلول ببطاقات الخطوات الأربع المتسلسلة (Wave 9C — المخرج 2):
+    المعطيات ← القانون ← التعويض ← الناتج النهائي (مُبرز بلون العلامة)."""
+    pal = identity.palette
+    primary = pal.get("primary", "#10b981")
+    bg = pal.get("bg", "#0b1220")
+    els: List[Dict[str, Any]] = []
+    wm = _watermark_el(identity, s.lang)
+    els.append(_text_el(s.screen_text or "مثال محلول", 240, 44, primary, 900))
+    steps = s.steps or [{"title_ar": "الخطوات", "text": ln}
+                        for ln in s.screen_lines[:4]]
+    y = 470
+    for i, st in enumerate(steps[:4]):
+        is_answer = str(st.get("key")) == "answer"
+        els.append(_text_el(
+            f"{i + 1}. {st.get('title_ar')}: {st.get('text')}",
+            y, 36 if is_answer else 33,
+            primary if is_answer else "#e2e8f0",
+            900 if is_answer else 600, entrance="fade"))
+        y += 300
+    if wm:
+        els.append(wm)
+    return {"id": f"{sb.lesson_id}_{s.id}", "background": bg,
+            "backgroundGradient": "#0f172a",
+            "durationInFrames": max(60, int(s.duration_hint_sec * 30)),
+            "elements": els, "narration": s.tts_text,
+            "text": s.screen_text or "مثال محلول", "tone": s.tone_preset,
+            "transition": "fade"}
 
 
 
@@ -158,14 +188,21 @@ def lesson_storyboard_to_editor_project(storyboard: LessonStoryboard, identity: 
     for s in storyboard.scenes:
         if s.kind in ("intro", "outro"):
             continue
-        scenes.append(_content_scene(storyboard, s, identity))
+        if s.kind == "worked-example":
+            scenes.append(_worked_scene(storyboard, s, identity))
+        else:
+            scenes.append(_content_scene(storyboard, s, identity))
     scenes.append(outro_scene)
 
+    # Wave 9C — سرد الفتح/الختام من مشهدي الـ Storyboard الحقيقيين (بلا فراغ)
+    sb_narr = {s.id: s.tts_text for s in storyboard.scenes if s.kind in ("intro", "outro")}
+    intro_scene["narration"] = sb_narr.get("intro", "") or intro_scene.get("narration", "")
+    outro_scene["narration"] = sb_narr.get("outro", "") or outro_scene.get("narration", "")
     voiceover = "\n".join(str(sc.get("narration") or "").strip()
                           for sc in scenes).strip()
     doc = {
         "name": f"درس: {storyboard.title} — {identity.name_ar}",
-        "voice": VOICE_BY_LANG.get(lang, "habibi-eg"),
+        "voice": storyboard.voice or VOICE_BY_LANG.get(lang, "habibi-eg"),
         "voiceoverText": voiceover,
         "music": None,
         "scenes": scenes,
