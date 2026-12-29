@@ -1,10 +1,53 @@
 # worklog.md — سجل العمل المستمر في ContentStudio
 
-> آخر تحديث: 2026-12-29 — **Wave 8: ترقية المحرر اليدوي إلى محرر بصري كامل بقوة CapCut فوق الـ 24 مؤثراً الموجودة** — مكتمل ومُتحقَّق منه فعلياً (`check:all` 0 أخطاء + `build` ناجح + `93/93` دخاني Wave 8 — وتصحيح صادق: سجل التأثيرات الفعلي 24 مؤثراً وليس 25) ومدفوع على `main`.
+> آخر تحديث: 2026-12-29 — **Wave 9A: محرك Code-to-Walkthrough-to-Video — من كود الشاشة الفعلي إلى فيديو شرح حي متزامن** — مكتمل ومُتحقَّق منه فعلياً (`check:all` 0 أخطاء + `build` ناجح + `46/46` دخاني Wave 9A) ومدفوع على `main`.
 
 ---
 
-## Wave 8 — المحرر اليدوي بمستوى CapCut (هذا التسليم)
+## Wave 9A — محرك Code-to-Walkthrough-to-Video (هذا التسليم)
+
+### المخرج 9A.1 — مستكشف الشاشات الحتمي `core/inspector/` (0 VRAM / قراءة فقط / 0 شبكة)
+- **`schema.py` (180 سطراً):** عقد `ScreenBlueprint` الموحد (source_id/brand_id/screen_id/title_ar/route_or_hash/kind ∈ spa_view|app_route|simulator|calculator/visible_texts_ar/interactive_controls{role,label,selector_hint,action_type}/visual_features/source_files) + أدوات التحليل المشتركة الحصرية (Rule 28): استخراج النصوص العربية الحرفية · `parse_interactive_controls` (aria-label/placeholder/نصوص أزرار JSX حقيقية — selector_hint بمحرك `text=` حصراً عند وجود نص فعلي) · `detect_visual_features` (chart/canvas/svg/table/form/cards من توكنز الكود الحقيقية) · `validate_blueprint` رفض صارم.
+- **`glm_inspector.py` (176 سطراً):** يقرأ `src/lib/valid-views.ts` (القائمة الكانونية VALID_VIEWS — 68 view فعلياً في `5e84c1a`) + `messages/ar.json` (486 مفتاحاً) + `src/modules/<module>/` + `src/app/page.tsx` — عناوين من أقسام ar.json ومجموعات nav المتداخلة (market-pulse/stock-dna/portfolio/education) والباقي معرّف الـ view الحرفي مع note صادق · مطابقة الوحدات بالأجزاء (view «liquidity-radar» → مجلد «radar» الفعلي) · مسارات app-route الحقيقية (`/` + `/insights`) — **تم التحقق على نسخة GLMinvestment الحقيقية: 70 شاشة (68 SPA + 2 route)**.
+- **`m2y_edu_inspector.py` (186 سطراً):** 75 مسار `page.tsx` بعناوين metadata الحقيقية + محاكيات `src/domains/engineering/simulators/` مربوطة بمسارات page.tsx الفعلية (plc→/engineering/simulators/plc …) + حاسبات calculators/ + سجل `SIMULATIONS` الحقيقي (id/titleAr/descriptionAr/params[].labelAr كمزلقات حقيقية) — **تم التحقق على M2Y-Education-Platform الحقيقي (d9af14f): 102 شاشة (75 route + 20 simulator + 7 calculator)**.
+- **`registry.py` (89 سطراً):** `inspect_project(source)` تختار المحوّل من معرّف المصدر فعلياً وتتحقق من workspace_path وتعيد JSON نظيفاً — رفض صريح لمصادر غير مدعومة أو بلا مسار.
+
+### المخرج 9A.2 — مخطط السكريبت + الحركات `core/director/shotlist_planner.py` (263 سطراً)
+- **وضعان:** `deterministic` (0s/0 VRAM — لقطات من عناصر الـ Blueprint حصراً: goto الشاشة + نقر ≤3 عناصر لها selector حقيقي + تمرير عند وجود جدول/كروت/رسم + ختام) و`llm` عبر دالة محادثة **محقونة** تعمل حصراً داخل بروتوكول `VRAMBaton` في الخلفية (رفض صريح لأي استدعاء مباشر — دستور المادة 3).
+- **إسقاط الـ selectors المخترعة إلزامي:** `validate_and_filter_actions` — كل selector/label يجب أن يكون في `interactive_controls` أو goto مطابق لـ route_or_hash؛ المخترع يُسقَط بتحذير عربي موثّق، وgoto لمضيف خارجي يُرفض (حماية SSRF من التصميم)، وlabel حقيقي بلا selector يُنفَّذ كـ wait مراقبة بصدق.
+- **حراس الصدق الكانونيون:** نصوص GLM عبر `validate_glm_public_copy` (ضرب الوقف/الستوب + دومين invist.m2y.net غير القانوني) ونصوص M2Y عبر `validate_m2y_education_copy` — المخالفة تستبدل نصها بديلاً محايداً مع تحذير موثّق.
+- **تدقيق حراس فعلي أثناء Wave 9A:** اكتُشفت وثُقّلت فجوة في الحارس الكانوني لمح connector M2Y — النمط `ذكاء\s*اصطناعي` كان يُسرب صيغة التعريف **«الذكاء الاصطناعي»** (الأكثر شيوعاً بالعربية!). أُصلح بأقل تعديل (`(?:ال)?ذكاء\s*(?:ال)?اصطناعي`) في `core/connectors/m2y_education.py` حصراً — الحارس الآن يمسكها فعلاً (متحقق منه بالتشغيل).
+
+### المخرج 9A.3 — مسجل الشاشة مع `events.json` `core/capture/walkthrough_recorder.py` (269 سطراً)
+- **Rule 28 حرفياً:** يوسّع `LiveCaptureDriver` (اكتشاف chrome-headless-shell المحلي + جلسة storage_state + viewport محاذاة الفيديو + `webm_to_mp4`) بلا تكرار أي سطر من live_capture — يضيف حصراً: `element_bbox/hover/fill/click_selector` + انتظار ذكي لأول svg/canvas/table.
+- **تنفيذ فعلي عبر Playwright** (`record_video_dir`) على أصل `live_url` المسجل حصراً (`resolve_origin` + `resolve_route_url` لكل goto) — الخروج `outputs/<brand>/walkthroughs/<source_id>/<timestamp>/`: فيديو `walkthrough.mp4` (h264 yuv420p إن توفر ffmpeg وإلا webm بصراحة) + **`events.json`** بعقد كامل {shot_id,t_ms,action,selector,ok,bbox,note_ar} لكل خطوة + نسخة shotlist.json المنفذة.
+- **فشل صادق:** عنصر غائب في DOM الحي = `ok:false` بسبب عربي واضح والجولة تكمل — لا نجاح كاذب ولا نقرة مختلقة + `cut_shot_clips` يقطع مقطعاً لكل لقطة من توقيتات الأحداث الحقيقية عبر ffmpeg (يغيب بصدق عند غياب ffmpeg).
+
+### المخرج 9A.4 — راوتر API + جسر المحرر اليدوي
+- **`backend/routers/walkthrough.py` (197 سطراً):** `GET /api/walkthrough/blueprints/{source_id}` · `POST /plan` (deterministic|llm — وضع llm يمر عبر `VRAMBaton`: تحميل واحد ثم تفريغ فوري) · `POST /record` (متزامن عمداً — مقيد بـ 8 لقطات ليبقى تحت مهلة البروكسي 180s، موثّق في docstring) · `POST /open-in-editor` — مسجل في `backend/server.py` بأقل تعديل (import + include).
+- **`core/director/editor_bridge.py` (141 سطراً):** يحوّل (ShotList + events.json + مقاطع اللقطات) إلى مستند `AdProjectDoc` مطابق لعقد المحرر حرفياً — مدد المشاهد من توقيتات الأحداث الفعلية (shot_t_start_ms→shot_end)، نص النطق `narration=tts_text` لكل مشهد، مقاطع الفيديو كعناصر `mediaKind:'video'` بروابط `/api/outputs`، ونقاط الزوم من أفعال النقر الحقيقية — ما غاب يُذكر بتحذير صادق بلا اختراع.
+
+### المخرج 9A.5 — لوحة الواجهة `WalkthroughLabPanel.tsx` (352 سطراً)
+- تبويب خامس نظيف **«معمل الجولات»** في `page.tsx` (دون كسر التبويبات الأربعة الموجودة) بلوحة emerald/teal/amber/rose: اختيار المشروع → «استكشف الشاشات من الكود» (بطاقات الشاشات بالعناوين والعناصر والسمات) → اختيار شاشة ← «خطّط السكريبت + الحركات» مع **تعديل نص النطق لكل لقطة** قبل التسجيل → «سجّل الشاشة الحية» مع معاينة فيديو فورية وملخص أحداث ✓/✗ → «افتح في المحرر اليدوي» عبر `normalizeAdProjectDoc` + `onOpenInEditor` الموجودة.
+
+### المخرج 9A.6 — الاختبار الدخاني + تحديث بوابات التحقق
+- **`scripts/test_wave9a_walkthrough_smoke.py` (424 سطراً) = 46/46 نجاح:** fixtures بنفس بنية المشروعين (SPA + ar.json + modules / App Router + simulators + سجل SIMULATIONS) · إسقاط selector مخترع وgoto خارجي وفعل flying بتحذيرات · وضع llm بلا عصا يرفض صراحة وLLM بمخرجات مخترعة يفشل بالسبب · حراس الصدق (ضرب الوقف في GLM + «الذكاء الاصطناعي» بالتعريف في M2Y بعد إصلاح الفجوة) · جسر المحرر بعقد AdScene/AdElement صارم وتوقيت 4500→8000ms = 105 فريم · تسجيل بلا متصفح بسائق محقون (بلا فيديو بصدق) · الراوتر المسجل وتبويب الواجهة · صفر أسرار/مسارات شخصية/ألوان ممنوعة.
+- **`package.json`:** أُضيفت ملفات Wave 9A العشرة إلى قائمة `check:python` حصراً (لا تبعيات جديدة إطلاقاً — حماية الباقة).
+
+### التحقق (تشغيل فعلي في بيئة نظيفة)
+- `python3 scripts/test_wave9a_walkthrough_smoke.py` = **46 نجاح / 0 فشل**.
+- `bun run check:all` = **0 أخطاء** (`py_compile` لـ 65 ملفاً شاملاً الجدد + `remotion-engine tsc` + `studio-ui tsc`).
+- `bun run build` = **نجاح كامل** (`/` بحجم 374 kB — prerendered static).
+- **استكشاف حقيقي مُتحقَّق منه:** المحولان قُرئا فعلياً على نسختي GLMinvestment (68 view + `/` + `/insights`) وM2Y-Education-Platform @ `d9af14f` (75 route + 20 simulator + 7 calculator) بقراءة فقط إطلاقاً — بلا أي تعديل في المشرعين.
+
+### حدود صادقة (ما لم يُختبر هنا يحتاج جهاز المالك)
+- التسجيل الحي الفعلي (Playwright + chrome-headless-shell) والريندر عبر `VRAMBaton` يحتاجان جهاز المالك (RTX 4000 + LMStudio + `.venv-gpu`) — البنية كاملة واختبار المسجّل هنا تم بسائق محقون بنفس العقد، وحراسات الغياب تعرض أسباب النقص بدل ادعاء نجاح.
+- وضع `llm` في التخطيط يحتاج LMStudio على جهاز المالك — الدالة محقونة عبر العصا والفشل صريح برسالة عربية في بيئة بلا LMStudio.
+- تنسيق الـ 16:9 داخل البطاقات: مسار تسجيل desktop يسجل 1920×1080 ويُعرض داخل مشاهد 1080×1920 بـ contain — صادق بلا قص.
+
+---
+
+## Wave 8 — المحرر اليدوي بمستوى CapCut (التسليم السابق)
 
 ### المخرج 8.1 — العقد الموحد `UnifiedSceneSchema` + التخطيط الحر في `SceneReel.tsx` (توافق خلفي 100%)
 - **`scene.schema.ts`:** حقول اختيارية بالكامل داخل `UnifiedSceneSchema`: `textLayout` (xPct/yPct/widthPct/fontSize/color/bgColor/stroke/align) · `mediaLayout` (xPct/yPct/widthPct/heightPct/fit/zoom/motion: ken-burns-in|out + pan-left|right) · `bgStyle` (solid|gradient|blur-media + color/color2) · `transitionIn` (none|fade|slide-left|slide-right|zoom|wipe) + `transitionSec` (0.45 افتراضياً) · `mediaKind` (image|video) — كلها `.strict()` بنطاقات محددة، وغيابها = السلوك القديم حرفياً.

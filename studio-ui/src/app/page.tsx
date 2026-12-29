@@ -1,11 +1,11 @@
 'use client';
 /**
- * page.tsx — غلاف الاستوديو: شريط علوي + أربعة تبويبات
- * (مدير التسويق / مصنع اليوم / مشاريعي والمصادر / المحرر اليدوي)
+ * page.tsx — غلاف الاستوديو: شريط علوي + خمسة تبويبات
+ * (مدير التسويق / مصنع اليوم / مشاريعي والمصادر / المحرر اليدوي / معمل الجولات 9A)
  * + فوتر ثابت أسفل الشاشة (mt-auto) يُدفع طبيعياً عند طول المحتوى.
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Clapperboard, Factory, FolderKanban, Megaphone } from 'lucide-react';
+import { Clapperboard, Compass, Factory, FolderKanban, Megaphone } from 'lucide-react';
 import { toast } from 'sonner';
 import { StudioBar } from '@/components/studio/StudioBar';
 import { StudioEditor } from '@/components/studio/StudioEditor';
@@ -13,6 +13,7 @@ import { DailyFactoryHub } from '@/components/studio/DailyFactoryHub';
 import { LiveConsoleDrawer } from '@/components/studio/LiveConsoleDrawer';
 import { MarketingDirectorHub } from '@/components/studio/MarketingDirectorHub';
 import { ProjectSourcesHub } from '@/components/studio/ProjectSourcesHub';
+import { WalkthroughLabPanel } from '@/components/studio/WalkthroughLabPanel';
 import { useStudioPipeline } from '@/lib/use-studio-pipeline';
 import { useLiveConsole } from '@/lib/use-live-console';
 import { useMarketing } from '@/lib/use-marketing';
@@ -20,13 +21,15 @@ import { createScene, createTextElement, normalizeAdProjectDoc, type AdProjectDo
 import type { FactoryPrefill } from '@/lib/use-sources';
 import { cn } from '@/lib/utils';
 
-type TabId = 'marketing' | 'factory' | 'sources' | 'editor';
+type TabId = 'marketing' | 'factory' | 'sources' | 'editor' | 'walkthrough';
 
 const TABS: { id: TabId; label: string; icon: React.ReactNode }[] = [
   { id: 'marketing', label: 'مدير التسويق', icon: <Megaphone className="w-4 h-4" /> },
   { id: 'factory', label: 'مصنع اليوم', icon: <Factory className="w-4 h-4" /> },
   { id: 'sources', label: 'مشاريعي والمصادر', icon: <FolderKanban className="w-4 h-4" /> },
   { id: 'editor', label: 'المحرر اليدوي', icon: <Clapperboard className="w-4 h-4" /> },
+  // Wave 9A — معمل الجولات الحية من الكود (قراءة فقط + تصوير — دون كسر أي تبويب موجود)
+  { id: 'walkthrough', label: 'معمل الجولات', icon: <Compass className="w-4 h-4" /> },
 ];
 
 /** مستند البداية — بنية جاهزة بلا أي بيانات مختلقة (نص تحريري فقط). */
@@ -105,8 +108,12 @@ export default function StudioPage() {
     if (tab === 'sources') {
       return <ProjectSourcesHub pipeline={pipeline} onConvertToFactory={convertToFactory} />;
     }
+    if (tab === 'walkthrough') {
+      // Wave 9A — معمل الجولات: يفتح نتاجه مباشرة في المحرر اليدوي (openInEditor موجود)
+      return <WalkthroughLabPanel onOpenInEditor={openInEditor} />;
+    }
     return <DailyFactoryHub pipeline={pipeline} onOpenInEditor={openInEditor} />;
-  }, [convertToFactory, editorDoc, liveConsole, marketing, onEditorDocChange, openInEditor, pipeline, tab]);
+  }, [convertToFactory, editorDoc, liveConsole, marketing, onEditorDocChange, openInEditor, pipeline, tab]); // tab يغطي walkthrough أيضاً
 
   return (
     <div className="min-h-screen flex flex-col ad-studio-bg">

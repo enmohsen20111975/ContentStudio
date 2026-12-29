@@ -1189,6 +1189,11 @@ from backend.routers.director import director_router, personas_router  # noqa: E
 app.include_router(director_router)
 app.include_router(personas_router)
 
+# Wave 9A — موجّه «الجولات الحية من الكود»: استكشاف الشاشات + ShotList + تسجيل حي
+from backend.routers.walkthrough import walkthrough_router  # noqa: E402
+
+app.include_router(walkthrough_router)
+
 
 class ScriptRequest(BaseModel):
     brand_id: str

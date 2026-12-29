@@ -31,8 +31,10 @@ ENGINE_ROOT_CANDIDATES = ("engineering", "public/engineering", "apps/engineering
 TOOL_ROOT_CANDIDATES = ("free-tools", "public/free-tools", "app/free-tools")
 
 # ── حارس الصدق: أنماط ادعاء الذكاء الاصطناعي الممنوعة على M2Y Education ──
+# تدقيق Wave 9A: صيغة التعريف «الذكاء الاصطناعي» بأحرف «ال» كانت تسرب من النمط
+# الأول — أُصلحت بأقل تعديل ممكن وموثّقة في worklog.md (حارس كانوني مشترك).
 _AI_CLAIM_PATTERNS = (
-    (re.compile(r"ذكاء\s*اصطناعي", re.IGNORECASE), "عبارة «ذكاء اصطناعي»"),
+    (re.compile(r"(?:ال)?ذكاء\s*(?:ال)?اصطناعي", re.IGNORECASE), "عبارة «ذكاء اصطناعي»"),
     (re.compile(r"توليد\s+ب(الذكاء|أذك)", re.IGNORECASE), "عبارة «توليد بالذكاء الاصطناعي»"),
     (re.compile(r"مدعوم[ةه]?\s+ب(الذكاء|الـ\s*AI)", re.IGNORECASE), "عبارة «مدعوم بالذكاء الاصطناعي»"),
     (re.compile(r"\bAI\b(?!\s*[-]?\s*(powered|generated|driven))", re.IGNORECASE), "مصطلح «AI»"),
