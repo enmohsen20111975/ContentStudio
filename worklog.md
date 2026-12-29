@@ -1,4 +1,31 @@
-> آخر تحديث: 2026-12-29 — **Wave 9A.1: تدقيق الكود الحقيقي للمشروعين وتثبيت المستكشف** — عناوين نظيفة ومسارات مربوطة وعناصر تفاعلية وفخاخ امتحان حقيقية (`72/72` دخاني + `check:all` 0 أخطاء + `build` ناجح) — تابع لـ Wave 9A المكتمل أدناه.
+> آخر تحديث: 2026-12-29 — **Wave 9B: مصنع الدروس (Lessons Studio)** — خط إنتاج كامل من الدروس الحقيقية داخل مشروعي المالك إلى فيديوهات تعليمية مكتوبة على الشاشة بنبرات صوت لكل مشهد وبكامل هوية كل منصة (`82/82` دخاني + `9A: 72/72` + `wave4: 47/49` بنفس فشلين سابقين على HEAD النظيف) — فوق Wave 9A/9A.1 المكتملين أدناه.
+
+---
+
+## Wave 9B — مصنع الدروس «Lessons Studio» (هذا التسليم)
+
+**الدافع:** تحويل الدروس الحقيقية داخل `M2Y-Education-Platform` و`GLMinvestment` إلى فيديوهات تعليمية مكتوبة على الشاشة، متعددة النبرات (نبرة لكل مشهد)، بكامل هوية كل منصة (اسم + لوجو + رابط + ألوان من brand.json الحقيقي) مع دعم EN/AR بالصدق — فهرس حقيقي ← Storyboard بالخريطة القانونية ← فتح في المحرر اليدوي (Wave 8) بضغطة زر.
+
+### المخرجات الستة (كل ملف ≤ 400 سطر — SRP)
+- **1) `core/brands/identity.py` (180 سطراً):** عقد `BrandIdentity` الواحد (اسم ar/en + display_url + palette + CTA + إخلاء مسؤولية + اللوجو الحقيقي من workspace/public عبر `logo_candidates`) — حارس traversal صارم (`is_relative_to`) + رفض صريح لألوان indigo/blue/violet/purple وغيرها خارج عائلة emerald/teal/amber/rose + `website_env` يُحترم فقط عند وجود قيمة بيئة فعلية (Rule 27: ما غاب لا يُخترع، ملاحظة صادقة بدله).
+- **2) `core/lessons/` (خمسة ملفات):** `glm_lessons.py` (محلل توكنزر Python صارم لعناصر كائن TS — يقرأ 15 درساً حقيقياً من `lessons.ts` بلا node ولا typescript ولا أي اعتماد، ويرفض spread/دوال/`${}` صراحة) · `catalog.py` (فهرس M2Y: 7 شهادات + 23 ملفاً هندسياً + 5 مواد ثانوية = **332 درساً حقيقياً متحققاً**، كلها titleEn حقيقية) · `honesty.py` (حراس الدروس: أنماط الوقف معاد استخدامها من الموصل الكانوني Rule 28 + منع أي دومين مخالف لـ brand.json + منع وعود الـ AI عبر `validate_m2y_education_copy`) · `scene_types.py` + `scenes.py` + `editor_project.py` + `storyboard_builder.py` (الخريطة القانونية حرفياً: intro/outro تلقائيان، heading→confident_intro، paragraph→calm_explain، formula→slow_formula، worked-example→step_by_step، exam-tip→urgent_tip «فخ الامتحان!»، القوائم→crisp_recap، الأسئلة حتى 2 → quiz_hook + وقفة تفكير 2.5ث ثم answer→confident_intro بالتعليل والمرجع).
+- **3) `core/audio/tone_presets.py` (150 سطراً):** النبرات الثمانية بمعاملاتها الحرفية المقدسة (confident_intro 1.02/2.1/150/350 … quiz_hook وقفة 900ms) + معاملات CLI حقيقية لـ habibi + `edge_rate` للإنجليزية + مرجع صوتي اختياري `media/voices/tone_<preset>.mp3` غيابه رجوع صادق بلا خطأ. **`remotion-engine/generate_voiceover.py`:** توافق خلفي 100% — `--tone` و`--speed` و`--cfg-strength` و`--nfe-step` و`--dialect (EGY|MSA|UNK)` و`--remove-silence` تُمرَّر فعلياً إلى habibi CLI، و`--scenes-tones` يولّد صوتاً لكل مشهد بنبرته، وgTTS يرفض السرعة صراحة (بلا تحويل صامت لمحرك بديل).
+- **4) `backend/routers/lessons.py` (143 سطراً):** `GET /api/lessons/catalog/{source_id}` · `GET /api/lessons/brand-logo/{source_id}` (قراءة فقط + حارس traversal مزدوج) · `GET /api/lessons/identity/{source_id}` · `GET /api/lessons/tones` · `POST /api/lessons/storyboard` (lesson_id/lang/aspect/أسئلة/ربط محاكي) · `POST /api/lessons/open-in-editor` (Storyboard بعد تعديلات المستخدم → مستند Wave 8) — مسجّل في `server.py` بجانب walkthrough.
+- **5) الواجهة:** `LessonsStudioPanel.tsx` (تبويب سادس «مصنع الدروس» دون حذف أي تبويب): بطاقة هوية حية (لوجو محمّل من المشروع المالك + الاسم + الرابط + عينات الألوان) + شجرة الدروس بشارات (EN جاهز / AR جاهز / عدد الأسئلة / معادلات / فخاخ امتحان / مدة) + مبدّل لغة ومقاس (16:9 يوتيوب / 9:16 ريلز / 1:1) + تحرير المشاهد (نص النطق + النص على الشاشة + نبرة لكل مشهد من الثمانية) + تحذيرات صادقة + زر بارز «افتح الدرس في المحرر اليدوي (مع اللوجو والنبرات)». **تمديد عقد Wave 8 التوافقي:** حقل `tone?: string` اختياري في `AdScene` (GenericAdReel) + سطر واحد في `normalizeAdProjectDoc` — غيابه = السلوك القديم حرفياً.
+- **6) `scripts/test_wave9b_lessons_smoke.py` (586 سطراً) = 82/82:** fixture واقعية بنفس بنية الملفات الفعلية (CMRP بكل أنواع البلوكس الثمانية + فيزياء الثانوية بpractice/mind-map + GLM lessons.ts بنفس الشكل) · الخريطة القانونية مشهد-مشهد · EN بالحقول الإنجليزية الحقيقية فقط والعربي-only يبقى عربياً بتحذير (صفر ترجمة مختلقة) · حراس الصدق الثلاثة · traversal وindigo مرفوضان · عقد AdScene/AdElement كامل + المفاتيح كلها معروفة في normalize (لا حقل مقطوع) · حقن اللوجو/الاسم/الرابط/Watermark في intro/outro والمحتوى · استيراد server.py فعلياً ووجود المسارات الستة · نظافة (أسرار regex / /home/ / ألوان / SRP).
+
+### التحقق (تشغيل فعلي في بيئة نظيفة)
+- `python3 scripts/test_wave9b_lessons_smoke.py` = **82 نجاح / 0 فشل**.
+- `python3 scripts/test_wave9a_walkthrough_smoke.py` = **72/72** (التسجيل الجديد لم يكسر 9A) · `wave4` = 47/49 بنفس فشلين موجودين على HEAD النظيف (انحراف اختبار قديم — خارج نطاق 9B).
+- `py_compile` نظيف لكل الملفات الجديدة والمعدلة · bun transpiler: نحو TS سليم للملفات الأربعة المعدلة.
+- **المشروعان الحقيقيان (قراءة فقط):** فهرس M2Y الفعلي = **332 درساً** (186 بأسئلة، 240 بمعادلات، 61 بفخاخ امتحان — كلها titleEn حقيقية) · GLM الفعلي = **15 درساً** بquiz لكل درس.
+- الجولة الحية الكاملة متحقق على بيانات حقيقية: CMRP → 18 مشهد بنبرات صحيحة + intro بلوجو M2Y الفعلي (`m2y-logo.jpg`) والاسم والرابط.
+
+### حدود صادقة (ما يحتاج جهاز المالك)
+- توليد الصوت الفعلي بالنبرات (habibi على CUDA) والريندر النهائي يحتاجان العتاد المحلي — العقد والمعاملات متحقق وحدةً بلا GPU هنا.
+- `bun run check:all` و`bun run build` يحتاجان node_modules الـ monorepo (غير مثبتة في بيئة التحقق السحابية عمداً — حماية الباقة) — النحو متحقق بمحلل bun، والتحقق الكامل على جهاز المالك بضغطة واحدة.
+- الأسئلة على مستوى المحور في الشهادات تُعرض بصدق كأسئلة المحور (بلا ربط تخميني بالدرس) — دروس الثانوية والهندسة وGLM أسئلتها من الدرس نفسه فعلاً.
+- دروس GLM أجسامها عربية أصلاً (titleEn فقط بالإنجليزية) — lang="en" عليها يعرض الأصل بتحذير صادق.
 
 ---
 

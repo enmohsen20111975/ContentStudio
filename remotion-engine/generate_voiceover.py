@@ -23,6 +23,11 @@ from podcast_voice_stitcher import (check_habibi_version_compatible, generate_di
                                     VOICE_MODES as DIALOGUE_VOICE_MODES)
 
 STUDIO = Path(__file__).resolve().parent
+ROOT_DIR = STUDIO.parent
+if str(ROOT_DIR) not in sys.path:  # Wave 9B — النبرات من core/audio (بلا تبعيات ثقيلة)
+    sys.path.insert(0, str(ROOT_DIR))
+from core.audio.tone_presets import (  # noqa: E402 — استيراد بعد ضبط المسار
+    TonePresetError, apply_tone_to_generate_kwargs, edge_rate, get_preset)
 ASSETS_VOICES = STUDIO / 'assets' / 'voiceovers'
 ASSETS_VOICES.mkdir(parents=True, exist_ok=True)
 
@@ -282,11 +287,15 @@ def _sentence_subtitles(text: str, duration: float):
 
 # ── Habibi-TTS EGY (صوت مصري محلي — أصوات متعددة عبر voices/profiles.json) ──
 def generate_habibi(text: str, out_path: Path, profile_id: str = 'habibi-eg-male',
-                    ref_audio: str = '', ref_text: str = ''):
+                    ref_audio: str = '', ref_text: str = '',
+                    speed=None, cfg_strength=None, nfe_step=None,
+                    dialect=None, remove_silence=False):
     """Generate via Habibi-TTS Specialized EGY. No fallback. Returns (dur, subs).
     يستدعي CLI بمسار صريح من sys.executable — لا اعتماد على PATH (profile_id من voices/profiles.json).
     Wave 4: --ref-audio / --ref-text يسمحان باستنساخ صوت مخصص (media/voices/<clip>)
-    — override صريح على المرجع الافتراضي، وغياب الملف خطأ واضح بلا أي صمت (Rule 27)."""
+    — override صريح على المرجع الافتراضي، وغياب الملف خطأ واضح بلا أي صمت (Rule 27).
+    Wave 9B: نبرات المشاهد — speed/cfg_strength/nfe_step/dialect/remove_silence
+    تُمرَّر فعلياً إلى CLI (بلا قيم مختلقة: كل معامل يظهر في الأمر المنفَّذ)."""
     # 1) Pre-flight للبيئة ثم العينة المرجعية من السجل (غياب الملف = خطأ صريح — Rule 27).
     _habibi_preflight()
     profile = resolve_speaker_profile(profile_id)
@@ -302,9 +311,17 @@ def generate_habibi(text: str, out_path: Path, profile_id: str = 'habibi-eg-male
     tmp_dir = out_path.parent / f'{out_path.stem}_habibi_tmp'
     tmp_dir.mkdir(parents=True, exist_ok=True)
     wav_path = tmp_dir / 'out.wav'
-    cmd = cli + ['-m', 'Specialized', '-d', 'EGY', '-r', str(ref_path)]
+    cmd = cli + ['-m', 'Specialized', '-d', (dialect or 'EGY'), '-r', str(ref_path)]
     if ref_txt:
         cmd += ['-s', ref_txt]
+    if speed is not None:
+        cmd += ['--speed', str(speed)]
+    if cfg_strength is not None:
+        cmd += ['--cfg_strength', str(cfg_strength)]
+    if nfe_step is not None:
+        cmd += ['--nfe_step', str(nfe_step)]
+    if remove_silence:
+        cmd += ['--remove_silence']
     cmd += ['-t', text, '-o', str(tmp_dir), '-w', 'out.wav', '--device', HABIBI_DEVICE]
     print('Habibi-TTS EGY: generating on NVIDIA CUDA GPU', file=sys.stderr, flush=True)
     started = time.monotonic()
@@ -421,14 +438,36 @@ def generate_piper(text: str, model_path: str, rate_str: str, out_path: Path):
 
 def generate(text: str, voice: str = 'habibi-eg', rate: str = '+0%',
              volume: str = '+0%', out_path: Path = None,
-             ref_audio: str = '', ref_text: str = '') -> dict:
+             ref_audio: str = '', ref_text: str = '', tone: str = '',
+             speed=None, cfg_strength=None, nfe_step=None,
+             dialect=None, remove_silence=False) -> dict:
     """Unified entry point. كل محرك صريح — لا تحوّل تلقائي عند الفشل.
     voice: 'habibi-eg' (مصري محلي، افتراضي) | 'ar-EG-ShakirNeural' (edge) |
            'ar'/'en' (gtts) | 'piper'/'kareem' (piper).
-    Wave 4: ref_audio/ref_text — استنساخ صوت مخصص (habibi فقط، override صريح)."""
+    Wave 4: ref_audio/ref_text — استنساخ صوت مخصص (habibi فقط، override صريح).
+    Wave 9B: tone = نبرة مشهد قياسية (تُطبّق معاملاتها الحرفية) — المحرك
+    لا يتغير أبداً بسبب النبرة؛ speed/cfg… صريحة تتجاوز النبرة عند تمريرها."""
     if out_path is None:
         out_path = ASSETS_VOICES / f'vo_{abs(hash(text)) & 0xFFFFFFFFFF:x}.mp3'
     out_path.parent.mkdir(parents=True, exist_ok=True)
+
+    preset = get_preset(tone) if str(tone or '').strip() else None
+    if preset:
+        if speed is None:
+            speed = preset.speed
+        if cfg_strength is None:
+            cfg_strength = preset.cfg_strength
+        if nfe_step is None:
+            nfe_step = preset.nfe_step
+        if dialect is None:
+            dialect = preset.dialect
+        if remove_silence is False:
+            remove_silence = preset.remove_silence
+        if not ref_audio:
+            ra, rt = preset.ref_audio_candidate, preset.ref_text_candidate
+            if ra.is_file():  # رجوع صادق للمرجع الافتراضي عند الغياب — بلا خطأ
+                ref_audio, ref_text = str(ra), (rt.read_text(encoding='utf-8').strip()
+                                                if rt.is_file() else '')
 
     engine = 'unknown'
     subtitles: list = []
@@ -437,17 +476,27 @@ def generate(text: str, voice: str = 'habibi-eg', rate: str = '+0%',
     if voice in ('habibi-eg', 'habibi-eg-male', 'habibi-eg-female'):
         # الأصوات المصرية المحلية (habibi-eg مرادف خلفي للمذيع الرجالي) — لا fallback.
         duration, subtitles = generate_habibi(text, out_path, profile_id=voice,
-                                              ref_audio=ref_audio, ref_text=ref_text)
+                                              ref_audio=ref_audio, ref_text=ref_text,
+                                              speed=speed, cfg_strength=cfg_strength,
+                                              nfe_step=nfe_step, dialect=dialect,
+                                              remove_silence=remove_silence)
         engine = 'habibi-tts (EGY)' if not ref_audio else 'habibi-tts (EGY custom clone)'
     elif '-' in voice and voice not in ('ar', 'en'):
-        # Edge TTS — فشل يوقف العملية (لا تحوّل إلى gTTS).
+        # Edge TTS — فشل يوقف العملية (لا تحوّل إلى gTTS). سرعة النبرة → rate صريح.
+        if preset:
+            rate = edge_rate(preset)
         duration, subtitles = generate_edge_tts(text, voice, rate, volume, out_path)
         engine = f'edge-tts ({voice})'
     elif voice in ('ar', 'en'):
+        if speed is not None and speed != 1.0:
+            raise ValueError(f'gTTS لا يدعم السرعة — استخدم habibi-eg أو edge-tts عند طلب tone/speed (بلا تحويل صامت)')
         duration, subtitles = generate_gtts(text, voice, out_path)
         engine = f'gtts ({voice})'
     elif 'kareem' in voice or 'piper' in voice:
         model = str(STUDIO.parent / 'voices' / 'ar_JO' / 'kareem' / 'medium' / 'ar_JO-kareem-medium.onnx')
+        if preset:
+            pct = int(round((preset.speed - 1.0) * 100))
+            rate = f'{pct:+d}%'
         duration, subtitles = generate_piper(text, model, rate, out_path)
         engine = 'piper (ar_JO-kareem)'
     else:
@@ -456,7 +505,36 @@ def generate(text: str, voice: str = 'habibi-eg', rate: str = '+0%',
     sub_path = out_path.with_suffix('.subtitles.json')
     sub_path.write_text(json.dumps(subtitles, ensure_ascii=False, indent=2), encoding='utf-8')
     return {'mp3_path': str(out_path), 'subtitles_path': str(sub_path),
-            'duration_sec': round(duration, 2), 'subtitles': subtitles, 'engine': engine}
+            'duration_sec': round(duration, 2), 'subtitles': subtitles, 'engine': engine,
+            'tone': preset.name if preset else ''}
+
+
+def generate_scenes_with_tones(spec: dict, base_out: Path = None) -> dict:
+    """Wave 9B — توليد صوت لكل مشهد بنبرته المحفوظة من مصنع الدروس.
+    spec: {voice, out_dir, scenes: [{id, text, tone}]} — بلا أي محرك بديل صامت:
+    فشل أي مشهد يوقف العملية بخطأ واضح يحمل معرّف المشهد."""
+    scenes = spec.get('scenes') or []
+    if not scenes:
+        raise ValueError('لا مشاهد في --scenes-tones — ملف JSON صالح مطلوب (Rule 27)')
+    out_dir = Path(spec.get('out_dir') or (
+        (base_out.parent / 'scenes_tones') if base_out else (ASSETS_VOICES / 'scenes_tones')))
+    out_dir.mkdir(parents=True, exist_ok=True)
+    voice = str(spec.get('voice') or 'habibi-eg')
+    results = []
+    for i, sc in enumerate(scenes):
+        tone = str(sc.get('tone') or '').strip()
+        kw = apply_tone_to_generate_kwargs(get_preset(tone)) if tone else {}
+        path = out_dir / f"{str(sc.get('id') or f'scene_{i + 1}').replace('/', '_')}.mp3"
+        try:
+            res = generate(str(sc.get('text') or ''), voice=voice, out_path=path,
+                           tone=tone, **kw)
+        except Exception as exc:
+            raise RuntimeError(f"فشل صوت المشهد «{sc.get('id')}» بنبرة «{tone or 'افتراضية'}»: {exc}") from exc
+        results.append({'id': sc.get('id'), 'tone': tone or 'default',
+                        'duration_sec': res['duration_sec'], 'engine': res['engine'],
+                        'mp3_path': res['mp3_path']})
+    return {'out_dir': str(out_dir), 'count': len(results),
+            'voice': voice, 'scenes': results}
 
 
 if __name__ == '__main__':
@@ -471,6 +549,14 @@ if __name__ == '__main__':
     parser.add_argument('--check-voice', metavar='ENGINE', help='فحص جاهزية المحرك (JSON بدون توليد): habibi-eg-male | habibi-eg-female | habibi-eg-podcast | ...')
     parser.add_argument('--dialogue-json', metavar='PATH', help='ملف scenes[] (عقد Wave 1) لتوليد بودكاست حواري متعدد الأصوات')
     parser.add_argument('--voice-mode', default='podcast', choices=list(DIALOGUE_VOICE_MODES), help='solo_male | solo_female | podcast (مع --dialogue-json)')
+    # Wave 9B — نبرات مصنع الدروس (توافق خلفي كامل: كلها اختيارية والافتراضي كما كان)
+    parser.add_argument('--tone', default='', help='نبرة مشهد قياسية: confident_intro | calm_explain | slow_formula | step_by_step | urgent_tip | quiz_hook | crisp_recap | warm_cta')
+    parser.add_argument('--speed', type=float, default=None, help='تجاوز صريح لسرعة النبرة (habibi/edge/piper)')
+    parser.add_argument('--cfg-strength', type=float, default=None, help='تجاوز صريح لـ cfg_strength (habibi فقط)')
+    parser.add_argument('--nfe-step', type=int, default=None, help='تجاوز صريح لـ nfe_step (habibi فقط)')
+    parser.add_argument('--dialect', choices=['EGY', 'MSA', 'UNK'], default=None, help='لهجة habibi (الافتراضي EGY كما كان)')
+    parser.add_argument('--remove-silence', action='store_true', help='إزالة الصمت عبر habibi CLI')
+    parser.add_argument('--scenes-tones', metavar='PATH', help='JSON: {voice, out_dir, scenes:[{id, text, tone}]} — صوت لكل مشهد بنبرته')
     parser.add_argument('--strict-check', action='store_true',
                         help='مع --check-voice: الخروج برمز خطأ (1) عندما ready=false — يُستخدم من المُثبّت')
     args = parser.parse_args()
@@ -497,9 +583,26 @@ if __name__ == '__main__':
         print(json.dumps(result, ensure_ascii=False, indent=2))
         sys.exit(0)
 
+    if args.scenes_tones:
+        try:
+            spec = json.loads(Path(args.scenes_tones).read_text(encoding='utf-8'))
+        except (OSError, json.JSONDecodeError) as exc:
+            print(f'تعذر قراءة ملف النبرات: {exc}', file=sys.stderr)
+            sys.exit(2)
+        try:
+            result = generate_scenes_with_tones(spec, Path(args.out) if args.out else None)
+        except (ValueError, TonePresetError, RuntimeError) as exc:
+            print(f'فشل توليد النبرات: {exc}', file=sys.stderr)
+            sys.exit(3)
+        print(json.dumps(result, ensure_ascii=False, indent=2))
+        sys.exit(0)
+
     if not args.text:
-        parser.error('--text مطلوب (أو استخدم --check-voice ENGINE أو --dialogue-json PATH)')
+        parser.error('--text مطلوب (أو استخدم --check-voice ENGINE أو --dialogue-json PATH أو --scenes-tones PATH)')
     out = Path(args.out) if args.out else None
     result = generate(args.text, args.voice, args.rate, args.volume, out,
-                      ref_audio=args.ref_audio, ref_text=args.ref_text)
+                      ref_audio=args.ref_audio, ref_text=args.ref_text,
+                      tone=args.tone, speed=args.speed, cfg_strength=args.cfg_strength,
+                      nfe_step=args.nfe_step, dialect=args.dialect,
+                      remove_silence=args.remove_silence)
     print(json.dumps(result, ensure_ascii=False, indent=2))

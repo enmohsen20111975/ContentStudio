@@ -2,7 +2,12 @@
   "id": "invist_egx",
   "name_ar": "دليل الاستثمار — البورصة المصرية والأسواق",
   "name_en": "Invist Market Intelligence",
+  "display_name_ar": "دليل الاستثمار",
+  "display_name_en": "GLMinvestment",
   "website": "https://invist.m2y.net",
+  "display_url": "invist.m2y.net",
+  "display_url_note_ar": "الرابط المعتمد من brand.json الحقيقي + src/lib/brand.ts في GLMinvestment (BRAVO 2026-12-10 وحّد invest/invist إلى invist.m2y.net) — حارس التسويق الإعلاني القديم (Wave 4) مستقل عن هذا العرض.",
+  "logo_candidates": ["public/logo.png", "public/logo-square.png"],
   "api_base": "https://invist.m2y.net",
   "dialect": "egyptian_ar",
   "palette": {
@@ -14,5 +19,7 @@
   },
   "formats": ["reel_9_16", "lecture_16_9", "podcast"],
   "default_cta": "افحص سهمك مجاناً الآن على invist.m2y.net",
-  "disclaimer_ar": "تحليل آلي إرشادي — ليس توصية مالية مباشرة"
+  "default_cta_en": "Check your stock free at invist.m2y.net",
+  "disclaimer_ar": "تحليل آلي إرشادي — ليس توصية مالية مباشرة",
+  "disclaimer_en": "Automated advisory analysis — not direct financial advice"
 }

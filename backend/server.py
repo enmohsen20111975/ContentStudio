@@ -1194,6 +1194,11 @@ from backend.routers.walkthrough import walkthrough_router  # noqa: E402
 
 app.include_router(walkthrough_router)
 
+# Wave 9B — موجّه «مصنع الدروس»: فهرس الدروس الحقيقية + Storyboard + فتح في المحرر
+from backend.routers.lessons import lessons_router  # noqa: E402
+
+app.include_router(lessons_router)
+
 
 class ScriptRequest(BaseModel):
     brand_id: str

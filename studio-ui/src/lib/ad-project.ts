@@ -258,6 +258,8 @@ export function normalizeAdProjectDoc(input: unknown): AdProjectDoc {
         : undefined,
       image: typeof sr.image === 'string' ? sr.image : undefined,
       bgStyle: (sr.bgStyle && typeof sr.bgStyle === 'object' ? sr.bgStyle : undefined) as AdScene['bgStyle'],
+      // ── Wave 9B — نبرة مصنع الدروس (اختيارية بالكامل — غيابها كما هو) ──
+      tone: typeof sr.tone === 'string' && sr.tone ? sr.tone : undefined,
     };
   });
   const musicRaw = (raw.music && typeof raw.music === 'object' ? raw.music : null) as

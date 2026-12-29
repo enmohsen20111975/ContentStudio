@@ -159,6 +159,9 @@ export interface AdScene {
   image?: string;
   /** خلفية المشهد الحديثة: solid | gradient | blur-media من نفس الصورة */
   bgStyle?: { type?: 'solid' | 'gradient' | 'blur-media'; color?: string; color2?: string };
+  /** Wave 9B — نبرة الصوت للمشهد (نبرة مصنع الدروس القياسية) — اختيارية بالكامل:
+   *  غيابها = السلوك القديم حرفياً؛ تُستخدم لتمرير النبرة إلى توليد الصوت المتزامن */
+  tone?: string;
 }
 
 // type alias (وليس interface) — ليُرضي قيد Record<string, unknown> في <Composition> في Remotion 4.0.550

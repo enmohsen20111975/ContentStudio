@@ -2,7 +2,13 @@
   "id": "education",
   "name_ar": "المشاريع التعليمية — دروس وكبسولات علمية",
   "name_en": "M2Y Education Academy",
+  "display_name_ar": "M2Y Education",
+  "display_name_en": "M2Y Education",
   "website": "",
+  "website_env": "M2Y_EDUCATION_SITE_URL",
+  "display_url": "m2y.net",
+  "display_url_note_ar": "دومين المنظمة من JSON-LD المشروع نفسه (contact@m2y.net) — الرابط الكامل للمدرسة يُقرأ من M2Y_EDUCATION_SITE_URL إن وُجد (Rule 27: لا اختراع روابط).",
+  "logo_candidates": ["public/m2y-logo.jpg"],
   "dialect": "egyptian_ar",
   "palette": {
     "primary": "#10b981",
@@ -13,5 +19,7 @@
   },
   "formats": ["reel_9_16", "lecture_16_9", "podcast"],
   "default_cta": "تابع السلسلة التعليمية كاملة واشترك الآن",
-  "disclaimer_ar": "مادة علمية تعليمية مبسطة"
+  "default_cta_en": "Follow the full lesson series and subscribe now",
+  "disclaimer_ar": "مادة علمية تعليمية مبسطة",
+  "disclaimer_en": "Simplified educational science content"
 }
