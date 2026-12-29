@@ -20,7 +20,8 @@
     "test:wave5": "python3 scripts/test_wave5_smoke.py",
     "test:wave6": "python3 scripts/test_wave6_smoke.py",
     "test:wave7": "python3 scripts/test_wave7_smoke.py",
-    "test:wave7_5": "python3 scripts/test_wave7_5_styles_smoke.py"
+    "test:wave7_5": "python3 scripts/test_wave7_5_styles_smoke.py",
+    "verify:constitution": "python3 scripts/verify_constitution.py"
   },
   "dependencies": {
     "hyperframes": "^0.10.79"
