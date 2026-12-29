@@ -1,0 +1,608 @@
+{
+  "subject": "french",
+  "gradeLabelAr": "الصف الثالث الثانوي",
+  "status": "draft-needs-teacher-review",
+  "units": [
+    {
+      "slug": "fr-bases",
+      "titleAr": "الأساسيات: الضمائر و être و avoir والمقالات والنفي والسؤال",
+      "summaryAr": "قاعدة أي جملة فرنساوية: الضمير + الفعل. الاتنين أهم فعلين être و avoir، ومعهم المقالات والنفي وتركيب السؤال.",
+      "lessons": [
+        {
+          "slug": "pronoms-etre-avoir",
+          "titleAr": "الضمائر الشخصية وأفعال être و avoir",
+          "quickSummaryAr": "الضمائر: je, tu, il/elle/on, nous, vous, ils/elles. و être: suis/es/est/sommes/êtes/sont. و avoir: ai/as/a/avons/avez/ont. والسن مش جملة avoir: «il a 15 ans» مش «il est».",
+          "deepExplanationAr": [
+            "الضمائر بالترتيب: je (أنا)، tu (أنت)، il/elle/on (هو/هي/نحنا)، nous (نحنا)، vous (حضراتكم)، ils/elles (هم/هن).",
+            "être (يكون): je suis — tu es — il/elle est — nous sommes — vous êtes — ils/elles sont.",
+            "avoir (يملك): j'ai — tu as — il/elle a — nous avons — vous avez — ils/elles ont.",
+            "السن والصفات اللي بالملكية بتاخد avoir: il a 15 ans / elle a une voiture. والحالة والصفة بتاخد être: il est fatigué.",
+            "المهن والتوصيف بياخدوا être: je suis étudiant / elle est professeure.",
+            "خطة الامتحان: اسأل نفسك المعنى بيدور على ملكية أو سن؟ avoir. ولا على صفة أو مهن؟ être."
+          ],
+          "examLinkAr": "بييجي سؤال تصريف être أو avoir مع ضمير معين، وسؤال اختيار بينهم في جملة عن السن أو المهنة.",
+          "teacherTrickAr": "الفخ: السن بالفرنساوي بالـ avoir مش être! «Il a 16 ans» (هو عنده 16 سنة). اللي يقول «Il est 16 ans» بياخد غلط فورًا. ودي الحيلة: السن = ملكية = avoir.",
+          "questions": [
+            {
+              "id": "fr-u1-l1-q1",
+              "difficulty": "foundation",
+              "promptAr": "اختر الضمير الصحيح: .......... sommes étudiants.",
+              "options": ["Nous", "Vous", "Ils", "Je"],
+              "correctIndex": 0,
+              "explanationAr": "الفعل sommes هو تصريف nous، فالضمير الصح: Nous sommes."
+            },
+            {
+              "id": "fr-u1-l1-q2",
+              "difficulty": "exam",
+              "promptAr": "اختر الإجابة الصحيحة: Elle .......... 15 ans.",
+              "options": ["a", "est", "as", "ont"],
+              "correctIndex": 0,
+              "explanationAr": "السن بالـ avoir: elle a 15 ans (هي عندها 15 سنة)، مش être."
+            },
+            {
+              "id": "fr-u1-l1-q3",
+              "difficulty": "exam",
+              "promptAr": "اختر الإجابة الصحيحة: Vous .......... professeurs?",
+              "options": ["êtes", "es", "suis", "sont"],
+              "correctIndex": 0,
+              "explanationAr": "vous تأخذ être في صيغة êtes، فالجملة: Vous êtes professeurs."
+            },
+            {
+              "id": "fr-u1-l1-q4",
+              "difficulty": "challenge-98",
+              "promptAr": "اختر الإجابة الصحيحة: Nous .......... un examen demain et je .......... fatigué.",
+              "options": ["avons — suis", "sommes — ai", "avons — es", "sont — suis"],
+              "correctIndex": 0,
+              "explanationAr": "un examen حاجة ملّكها = avoir: nous avons؛ وfatigué صفة حالة = être: je suis. سؤال يجمع الفعلين معًا في تحدى."
+            }
+          ]
+        },
+        {
+          "slug": "articles-negation-question",
+          "titleAr": "المقالات والنفي وتركيب السؤال",
+          "quickSummaryAr": "المقالات: le/la/les للمعرفة و un/une/des للنكرة و du/de la للجزء. والنفي: ne + الفعل + pas. والسؤال: est-ce que أو قلب الفعل.",
+          "deepExplanationAr": [
+            "المقالات المعرفة: le (مذكر)، la (مؤنث)، l' (قبل حرف صوتي)، les (جمع).",
+            "المقالات النكرة: un (مذكر)، une (مؤنث)، des (جمع).",
+            "المقالات الجزئية قبل شيء غير معدود: du (مذكر)، de la (مؤنث)، de l' (قبل صوتي): je mange du pain.",
+            "النفي الكامل: ne + الفعل + pas: je ne parle pas français. ولمّا الفعل يبدأ بحرف صوتي، ne تتقلب n': je n'ai pas.",
+            "السؤال: est-ce que + جملة خبرية، أو قلب الفعل مع الشرطة: Où habites-tu? ولا كلمة استفهام أولًا بعد est-ce que: Où est-ce que tu travailles?"
+          ],
+          "examLinkAr": "بييجي سؤال اختيار المقالة الصحيحة، وسؤال استكمال النفي، وسؤال ترتيب جملة استفهامية.",
+          "teacherTrickAr": "الفخ: du للمذكر و de la للمؤنث في المقالة الجزئية. «du pain» لأن الديب مذكر، و«de la viande» لأن اللحمة مؤنثة. اتعرف الجندر وانت أكيد في السؤال ده.",
+          "questions": [
+            {
+              "id": "fr-u1-l2-q1",
+              "difficulty": "foundation",
+              "promptAr": "اختر المقالة الصحيحة: .......... livre est nouveau.",
+              "options": ["Le", "La", "Les", "Du"],
+              "correctIndex": 0,
+              "explanationAr": "livre اسم مذكر مفرد معرف، فالمقالة: le."
+            },
+            {
+              "id": "fr-u1-l2-q2",
+              "difficulty": "exam",
+              "promptAr": "اختر الإجابة الصحيحة: Je .......... parle pas français.",
+              "options": ["ne", "me", "pas", "de"],
+              "correctIndex": 0,
+              "explanationAr": "النفي الكامل: ne + الفعل + pas: je ne parle pas."
+            },
+            {
+              "id": "fr-u1-l2-q3",
+              "difficulty": "exam",
+              "promptAr": "اختر تركيب السؤال الصحيح:",
+              "options": [
+                "Où est-ce que tu travailles?",
+                "Où tu travailles est-ce que?",
+                "Est-ce que où tu travailles?",
+                "Tu travailles où est-ce que?"
+              ],
+              "correctIndex": 0,
+              "explanationAr": "الترتيب الصح: كلمة الاستفهام + est-ce que + فاعل + فعل: Où est-ce que tu travailles?"
+            },
+            {
+              "id": "fr-u1-l2-q4",
+              "difficulty": "challenge-98",
+              "promptAr": "اختر الإجابة الصحيحة: Je mange .......... pain et je bois .......... lait.",
+              "options": ["du — du", "du — de la", "de la — du", "des — des"],
+              "correctIndex": 0,
+              "explanationAr": "pain مذكر غير معدود → du، وlait مذكر غير معدود → du. لما الاثنين مذكرين، الإجابة du — du."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "fr-present-verbes",
+      "titleAr": "المضارع والأفعال الشائعة",
+      "summaryAr": "تصريف الأفعال في المضارع: الأفعال المنتظمة بـ -er، وأهم الأفعال الشاذة اللي بتيجي في الامتحان.",
+      "lessons": [
+        {
+          "slug": "verbes-er-reguliers",
+          "titleAr": "الأفعال المنتظمة بـ -er",
+          "quickSummaryAr": "القاعدة: احذف er وحط النهايات: je -e، tu -es، il -e، nous -ons، vous -ez، ils -ent. مثال parler: je parle, tu parles, il parle, nous parlons, vous parlez, ils parlent.",
+          "deepExplanationAr": [
+            "الأفعال المنتظمة الأولى بتنتهي بـ -er زي parler, étudier, travailler, aimer, jouer.",
+            "النهايات: je -e / tu -es / il,elle,on -e / nous -ons / vous -ez / ils,elles -ent.",
+            "النهايات -e و -es و -e و -ent صوتها مش منطوق، فالفرق حقيقي في الكتابة بس مع nous و vous.",
+            "خطة الامتحان: انظر للضمير الأول قبل أي حاجة: nous → -ons و vous → -ez و ils → -ent.",
+            "بصّ بالك: je و il و ils والنهايات بتشابه الكتابة في الأفعال الـ er، فمتخلطش بين elles parlent و elle parle."
+          ],
+          "examLinkAr": "بييجي سؤال تصريف فعل -er مع ضمير محدد، وسؤال تحويل من مفرد لجمع أو العكس.",
+          "teacherTrickAr": "الفخ: la ثلاثة نهايات تتشابه في الصوت (e, es, ent)، فالسؤال بتكون كتابة. الذكرى السريعة: nous = ons و vous = ez، ودي الحيلة اللي بتحسم أكثر من نصف أسئلة الأفعال.",
+          "questions": [
+            {
+              "id": "fr-u2-l1-q1",
+              "difficulty": "foundation",
+              "promptAr": "اختر الإجابة الصحيحة: Je .......... français.",
+              "options": ["parle", "parles", "parlent", "parlons"],
+              "correctIndex": 0,
+              "explanationAr": "je مع فعل -er تأخذ النهاية -e: je parle."
+            },
+            {
+              "id": "fr-u2-l1-q2",
+              "difficulty": "exam",
+              "promptAr": "اختر الإجابة الصحيحة: Nous .......... le français.",
+              "options": ["étudions", "étudie", "étudies", "étudient"],
+              "correctIndex": 0,
+              "explanationAr": "nous تأخذ النهاية -ons: nous étudions."
+            },
+            {
+              "id": "fr-u2-l1-q3",
+              "difficulty": "exam",
+              "promptAr": "اختر الإجابة الصحيحة: Ils .......... au lycée.",
+              "options": ["travaillent", "travaille", "travailles", "travaillons"],
+              "correctIndex": 0,
+              "explanationAr": "ils تأخذ النهاية -ent: ils travaillent، ويلحوظ إنها مش منطوقة لكن الكتابة معناها جمع."
+            },
+            {
+              "id": "fr-u2-l1-q4",
+              "difficulty": "challenge-98",
+              "promptAr": "حوّل الجملة لجمع: Elle parle arabe.",
+              "options": ["Elles parlent arabe", "Elles parle arabe", "Elles parlons arabe", "Elle parlez arabe"],
+              "correctIndex": 0,
+              "explanationAr": "التحويل لجمع يحتاج ضمير جمع (Elles) + نهاية الجمع (-ent): Elles parlent. تغيير الضمير وحده أو النهاية وحدها غلط."
+            }
+          ]
+        },
+        {
+          "slug": "verbes-importants-irreguliers",
+          "titleAr": "الأفعال الشاذة المهمة: aller, faire, pouvoir, vouloir, boire",
+          "quickSummaryAr": "aller: vais/vas/va/allons/allez/vont. faire: fais/fais/fait/faisons/faites/font. pouvoir: peux/peux/peut/pouvons/pouvez/peuvent. vouloir: veux/veux/veut/voulons/voulez/veulent. و boire بتتغير الجذع: nous buvons و ils boivent.",
+          "deepExplanationAr": [
+            "aller: je vais — tu vas — il/elle va — nous allons — vous allez — ils/elles vont.",
+            "faire: je fais — tu fais — il/elle fait — nous faisons — vous faites — ils/elles font.",
+            "pouvoir (قدرة): je peux — tu peux — il/elle peut — nous pouvons — vous pouvez — ils/elles peuvent.",
+            "vouloir (رغبة): je veux — tu veux — il/elle veut — nous voulons — vous voulez — ils/elles veulent.",
+            "boire (شرب): je bois — tu bois — il/elle boit — nous buvons — vous buvez — ils/elles boivent (الجذع بيغير في nous و ils).",
+            "خطة الامتحان: الأفعال الشاذة حفظ صريح، والشائع إن السؤال يجمع اتنين في جملة واحدة."
+          ],
+          "examLinkAr": "بييجي سؤال تصريف فعل شاذ في جملة ناقصة، وبييجي فعل شاذان في جملة مركبة.",
+          "teacherTrickAr": "الفخ: boire و faire مع nous و ils. الذكرى السريعة: buvons (بالـ u) و boivent (بالـ oi) و faisons و font. الجدول الصغير ده بيحقق أكتر من سؤال.",
+          "questions": [
+            {
+              "id": "fr-u2-l2-q1",
+              "difficulty": "foundation",
+              "promptAr": "اختر الإجابة الصحيحة: Je .......... au lycée à huit heures.",
+              "options": ["vais", "vas", "va", "vont"],
+              "correctIndex": 0,
+              "explanationAr": "aller مع je = je vais."
+            },
+            {
+              "id": "fr-u2-l2-q2",
+              "difficulty": "exam",
+              "promptAr": "اختر الإجابة الصحيحة: Vous .......... vos devoirs.",
+              "options": ["faites", "faisons", "font", "fait"],
+              "correctIndex": 0,
+              "explanationAr": "faire مع vous = vous faites."
+            },
+            {
+              "id": "fr-u2-l2-q3",
+              "difficulty": "exam",
+              "promptAr": "اختر الإجابة الصحيحة: Elles .......... venir ce soir.",
+              "options": ["peuvent", "peux", "peut", "pouvoir"],
+              "correctIndex": 0,
+              "explanationAr": "pouvoir مع elles = elles peuvent."
+            },
+            {
+              "id": "fr-u2-l2-q4",
+              "difficulty": "challenge-98",
+              "promptAr": "اختر الإجابة الصحيحة: Ma sœur et moi, nous .......... du lait chaque matin, et mes parents .......... du thé.",
+              "options": ["buvons — boivent", "boivons — boivent", "buvons — boit", "bois — boivent"],
+              "correctIndex": 0,
+              "explanationAr": "boire فعل شاذ: nous buvons (جذع buv-) وils boivent (جذع boiv-). سؤال يجمع شكلين للفعل نفسه وهو تحدى حقيقي."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "fr-temps-passes-futurs",
+      "titleAr": "الأزمنة المهمة: الماضي والمستقبل",
+      "summaryAr": "passé composé و imparfait والمستقبل القريب والبسيط وpassé récent — الفروقات اللي بتحسم أسئلة الأزمنة.",
+      "lessons": [
+        {
+          "slug": "passe-compose-imparfait",
+          "titleAr": "الماضي المركب وغير التام",
+          "quickSummaryAr": "passé composé = avoir أو être + التصريف الثالث، وبتاخد être مع أفعال الحركة والانعكاس، ومعها التوافق. وimparfait للحوصلة والعادة في الماضي بنهايات ais/ais/ait/ions/iez/aient.",
+          "deepExplanationAr": [
+            "passé composé: avoir أو être + التصريف الثالث (participe passé).",
+            "أفعال avoir: j'ai parlé — tu as fini — il a pris، والنفي: je n'ai pas parlé.",
+            "أفعال être (الحركة والانعكاس): aller, venir, partir, sortir, monter, descendre, naître, mourir, rester, entrer, arriver, tomber + الأفعال الانعكاسية، ومثال: je suis allé / elle est allée / ils sont allés.",
+            "التوافق مع être: مؤنث تحته e (allée)، وجمع s (allés)، ومؤنث جمع es (allées).",
+            "imparfait للوصف أو العادة في الماضي، بنهايات: -ais / -ais / -ait / -ions / -iez / -aient: quand j'étais petit, je jouais au foot.",
+            "النمط الشائع في السؤال: حدث مستمر في الماضي (imparfait) ينقطع بحدث لحظي (passé composé): Elle faisait ses devoirs quand son ami a frappé à la porte."
+          ],
+          "examLinkAr": "بييجي سؤال اختيار الزمن حسب المعنى (وصف أو حدث لحظي)، وسؤال التوافق مع être، وسؤال استكمال جملة مركبة.",
+          "teacherTrickAr": "الفخ: التوافق مع être. «Elle est allée» بـ e، و«Ils sont allés» بـ s. ولو الفعل بـ avoir مفيش توافق مع الفاعل إلا لو المفعول المباشر سبق. ابدأ بسؤال: الفعل شايل être؟ يبقى لازم توافق.",
+          "questions": [
+            {
+              "id": "fr-u3-l1-q1",
+              "difficulty": "foundation",
+              "promptAr": "اختر الإجابة الصحيحة: Hier, j'ai .......... un film.",
+              "options": ["regardé", "regarder", "regardais", "regardait"],
+              "correctIndex": 0,
+              "explanationAr": "passé composé مع avoir يحتاج التصريف الثالث: j'ai regardé."
+            },
+            {
+              "id": "fr-u3-l1-q2",
+              "difficulty": "exam",
+              "promptAr": "اختر الإجابة الصحيحة: Elle .......... à Alexandrie.",
+              "options": ["est allée", "a allé", "est allé", "allée"],
+              "correctIndex": 0,
+              "explanationAr": "aller فعل حركة بياخد être في الماضي المركب، ومع elle لازم التوافق المؤنث: est allée."
+            },
+            {
+              "id": "fr-u3-l1-q3",
+              "difficulty": "exam",
+              "promptAr": "اختر الإجابة الصحيحة: Quand j'étais petit, je .......... au foot chaque week-end.",
+              "options": ["jouais", "j'ai joué", "joue", "jouerai"],
+              "correctIndex": 0,
+              "explanationAr": "العادة المتكررة في الماضي (chaque week-end) = imparfait: jouais."
+            },
+            {
+              "id": "fr-u3-l1-q4",
+              "difficulty": "challenge-98",
+              "promptAr": "اختر الإجابة الصحيحة: Elle .......... ses devoirs quand son ami .......... à la porte.",
+              "options": ["faisait — a frappé", "a fait — frappait", "fait — frappe", "faisait — frappe"],
+              "correctIndex": 0,
+              "explanationAr": "النمط القياسي: حدث مستمر في الماضي (imparfait: faisait) ينقطع بحدث لحظي (passé composé: a frappé). عكس الترتيب غلط هنا."
+            }
+          ]
+        },
+        {
+          "slug": "futur-proche-simple-passe-recent",
+          "titleAr": "المستقبل القريب والبسيط و passé récent",
+          "quickSummaryAr": "المستقبل القريب: aller + المصدر (je vais partir). المستقبل البسيط: نهايات ai/as/a/ons/ez/ont على الجذع (je parlerai، nous ferons). وpassé récent: venir de + المصدر للحدث اللي خلص للتو.",
+          "deepExplanationAr": [
+            "المستقبل القريب: aller بمضارع + المصدر: je vais partir، nous allons étudier.",
+            "المستقبل البسيط: للفعال الـ -er: je parlerai / tu parleras / il parlera / nous parlerons / vous parlerez / ils parleront.",
+            "جذوع الشاذة في المستقبل البسيط: être → ser-، avoir → aur-، aller → ir-، faire → fer-، venir → viendr-، pouvoir → pourr-، vouloir → voudr-.",
+            "مع الأمثلة: nous serons / j'aurai / tu iras / nous ferons / il viendra / elles pourront.",
+            "passé récent: venir de + المصدر للحدث اللي انتهى للتو: je viens de finir mon travail (خلصت شغلي للتو).",
+            "خطة الامتحان: اسأل نفسك: خطة قريبة → aller + مصدر. تنبؤ أو موعد مستقبلي → futur simple. حدث خلص للتو → venir de + مصدر."
+          ],
+          "examLinkAr": "بييجي سؤال تركيب المستقبل القريب، وسؤال جذع شاذ في المستقبل البسيط، وسؤال معنى venir de.",
+          "teacherTrickAr": "الفخ: «aller + المصدر» مش «aller à + المصدر»! je vais partir مش je vais à partir. وده أرخص غلط في سؤال المستقبل القريب.",
+          "questions": [
+            {
+              "id": "fr-u3-l2-q1",
+              "difficulty": "foundation",
+              "promptAr": "اختر التركيب الصحيح للمستقبل القريب:",
+              "options": ["Je vais partir", "Je vais à partir", "Je vais partirai", "Je partir vais"],
+              "correctIndex": 0,
+              "explanationAr": "المستقبل القريب: aller بمضارع + المصدر مباشرة بلا أداة: je vais partir."
+            },
+            {
+              "id": "fr-u3-l2-q2",
+              "difficulty": "exam",
+              "promptAr": "اختر الإجابة الصحيحة: L'année prochaine, tu .......... seize ans.",
+              "options": ["auras", "as", "aura", "auront"],
+              "correctIndex": 0,
+              "explanationAr": "المستقبل البسيط لـ avoir مع tu = auras (جذع aur- + as)."
+            },
+            {
+              "id": "fr-u3-l2-q3",
+              "difficulty": "exam",
+              "promptAr": "ما هو مستقبل الفعل faire مع الضمير nous؟",
+              "options": ["ferons", "faisons", "feront", "feras"],
+              "correctIndex": 0,
+              "explanationAr": "جذع faire في المستقبل fer-، ومع nous النهاية -ons: nous ferons."
+            },
+            {
+              "id": "fr-u3-l2-q4",
+              "difficulty": "challenge-98",
+              "promptAr": "اختر التركيب الصحيح للحدث اللي انتهى للتو:",
+              "options": ["Je viens de finir mon travail", "Je viens finir mon travail", "Je viens de finirai mon travail", "Je viens à finir mon travail"],
+              "correctIndex": 0,
+              "explanationAr": "passé récent: venir de + المصدر: je viens de finir = خلصت للتو. حذف de أو إضافة نهاية مستقبل غلط."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "fr-pronoms-complements",
+      "titleAr": "ضمائر المفعول والضمائر المستقلة",
+      "summaryAr": "COD و COI و y و en والضمائر المستقلة (moi, toi, lui...) — مكانها قبل الفعل والتباسها في الامتحان.",
+      "lessons": [
+        {
+          "slug": "cod-coi",
+          "titleAr": "ضمائر المفعول المباشر وغير المباشر (COD / COI)",
+          "quickSummaryAr": "COD بتعوض مفعول مباشر بلا حرف: me/te/le/la/les. وCOI بتعوض مفعول بعد à: me/te/lui/leur. والاتنين بييجوا قبل الفعل مباشرة، وفي الماضي قبل الـ auxiliary.",
+          "deepExplanationAr": [
+            "COD (مفعول مباشر بلا حرف): me / te / le / la / l' / nous / vous / les: je le vois (أراه).",
+            "COI (مفعول بعد حرف à للبشر): me / te / lui / nous / vous / leur: je lui parle (أتكلم معه).",
+            "الأفعال الشائعة مع COI: parler à, téléphoner à, écrire à, répondre à, demander à.",
+            "مكان الضمير: قبل الفعل مباشرة: je le vois. وفي passé composé قبل الـ auxiliary: je l'ai vu.",
+            "قبل حرف صوتي: le و la تتحول l': je l'ai vu / j'ai un livre → je l'ai.",
+            "الفرق الحاسم في الامتحان: لو مفعول بشر (بعد à) استخدم lui/leur، ولو مفعول بلا حرف استخدم le/la/les."
+          ],
+          "examLinkAr": "بييجي سؤال اختيار الضمير المناسب بعد جملة سؤال قصيرة، وسؤال مكان الضمير في الماضي، وسؤال elision قبل حرف صوتي.",
+          "teacherTrickAr": "الفخ: lui مش COD! lui بتدل على شخص بعد à (COI)، و le/la بتدل على مفعول مباشر. «Je le vois» (أراه) و «Je lui parle» (أتحدث إليه) — من غير à الفرق مش بيظهر.",
+          "questions": [
+            {
+              "id": "fr-u4-l1-q1",
+              "difficulty": "foundation",
+              "promptAr": "اختر الإجابة الصحيحة: Où est Ahmed? — Je .......... vois.",
+              "options": ["le", "la", "lui", "les"],
+              "correctIndex": 0,
+              "explanationAr": "Ahmed مفعول مباشر مذكر مفرد (COD) → le."
+            },
+            {
+              "id": "fr-u4-l1-q2",
+              "difficulty": "exam",
+              "promptAr": "اختر الإجابة الصحيحة: Tu parles à ta mère? — Oui, je .......... parle.",
+              "options": ["lui", "la", "leur", "le"],
+              "correctIndex": 0,
+              "explanationAr": "parler à + شخص = COI، ولمّا المفعول مفرد، الضمير الصح: lui."
+            },
+            {
+              "id": "fr-u4-l1-q3",
+              "difficulty": "exam",
+              "promptAr": "اختر الإجابة الصحيحة: Vous écrivez à vos amis? — Oui, nous .......... écrivons.",
+              "options": ["leur", "lui", "les", "eux"],
+              "correctIndex": 0,
+              "explanationAr": "écrire à + جمع بشر = COI جمع: leur."
+            },
+            {
+              "id": "fr-u4-l1-q4",
+              "difficulty": "challenge-98",
+              "promptAr": "اختر الإجابة الصحيحة: Tu as vu Fatma? — Oui, je .......... ai vue.",
+              "options": ["l'", "la", "lui", "le"],
+              "correctIndex": 0,
+              "explanationAr": "la (COD مؤنث) قبل فعل يبدأ بحرف صوتي (ai) تتقلب l': je l'ai vue. ويلحوظ التوافق المؤنث في vue."
+            }
+          ]
+        },
+        {
+          "slug": "y-en-pronoms-toniques",
+          "titleAr": "الضمائر y و en والضمائر المستقلة",
+          "quickSummaryAr": "y بتعوض مكان أو شيء بعد à: j'y vais. وen بتعوض شيء بعد de أو كمية: j'en mange / j'en ai trois. والضمائر المستقلة بعد حرف أو للتأكيد: avec moi / c'est moi.",
+          "deepExplanationAr": [
+            "y بتعوض مكان أو شيء بعد à: Tu vas au bureau? — Oui, j'y vais.",
+            "en بتعوض شيء بعد de، أو كمية بعد عدد: Tu veux du café? — J'en ai déjà pris / Combien de frères as-tu? — J'en ai trois.",
+            "الضمائر المستقلة (toniques): moi, toi, lui, elle, nous, vous, eux, elles.",
+            "مواضع الضمير المستقل: بعد حرف (avec moi)، بعد c'est للتأكيد (c'est moi)، وللتوكيد في بداية الجملة (Moi, je parle français).",
+            "الفرق الحاسم: lui للبشر بعد à، و y للأماكن والأشياء بعد à.",
+            "خطة الامتحان: بعد de أو كمية؟ en. بعد à لمكان؟ y. بعد حرف حرفي؟ ضمير مستقل."
+          ],
+          "examLinkAr": "بييجي سؤال اختيار بين y و en في جملة سؤال وجواب، وسؤال ضمير مستقل بعد حرف.",
+          "teacherTrickAr": "الفخ: en للكمية حتى مع أرقام! «J'en ai trois» مش «J'ai trois» لو السؤال سأل بالضمير. والمكان بعد à بيشتغل y، بعد de بيشتغل en. اتبع الحرف الصح.",
+          "questions": [
+            {
+              "id": "fr-u4-l2-q1",
+              "difficulty": "foundation",
+              "promptAr": "اختر الإجابة الصحيحة: Tu vas au bureau? — Oui, j'.......... vais.",
+              "options": ["y", "en", "le", "lui"],
+              "correctIndex": 0,
+              "explanationAr": "au bureau = à + مكان، فالضمير الصح: y."
+            },
+            {
+              "id": "fr-u4-l2-q2",
+              "difficulty": "exam",
+              "promptAr": "اختر الإجابة الصحيحة: Tu veux du café? — Merci, j'.......... ai déjà pris.",
+              "options": ["en", "y", "le", "lui"],
+              "correctIndex": 0,
+              "explanationAr": "du café = de + شيء غير معدود، فالضمير الصح: en."
+            },
+            {
+              "id": "fr-u4-l2-q3",
+              "difficulty": "exam",
+              "promptAr": "اختر الإجابة الصحيحة: Il travaille avec .......... (moi).",
+              "options": ["moi", "me", "je", "mon"],
+              "correctIndex": 0,
+              "explanationAr": "بعد حرف (avec) نستخدم الضمير المستقل: avec moi."
+            },
+            {
+              "id": "fr-u4-l2-q4",
+              "difficulty": "challenge-98",
+              "promptAr": "اختر الإجابة الصحيحة: Combien de frères as-tu? — J'.......... ai trois.",
+              "options": ["en", "y", "les", "leur"],
+              "correctIndex": 0,
+              "explanationAr": "الكمية بعد عدد بيأخذ en: j'en ai trois. وده أشهر سؤال تحدى في ضمائر en."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "fr-situations-examen",
+      "titleAr": "المواقف الحوارية في الامتحان",
+      "summaryAr": "المواقف اللي بتكرر في امتحان الوزارة: عند الطبيب والمكالمة، والعرض والمطعم، والمحطة والأسواق والطريق.",
+      "lessons": [
+        {
+          "slug": "situation-medecin-rendezvous",
+          "titleAr": "عند الطبيب والمكالمة",
+          "quickSummaryAr": "عند الطبيب: Qu'est-ce qui ne va pas? / J'ai mal à... / J'ai de la fièvre / Vous devez vous reposer. وفي المكالمة: je voudrais parler à... / prendre un rendez-vous.",
+          "deepExplanationAr": [
+            "سؤال الطبيب: Qu'est-ce qui ne va pas? أو Qu'est-ce que vous avez? (إيه اللي فيك؟).",
+            "وصف الألم: j'ai mal à la tête / au ventre / à la gorge / aux dents (mal + à مع توافق أداة).",
+            "وصف الأعراض: j'ai de la fièvre (عندي سخونية)، je suis fatigué (تعبان)، je tousse (باكح).",
+            "نصيحة الطبيب: Vous devez vous reposer / Prenez ce médicament trois fois par jour / Voici votre ordonnance (الوصفة).",
+            "في المكالمة الرسمية: Bonjour, je voudrais parler à Monsieur Ali, s'il vous plaît / Est-ce que je pourrais prendre un rendez-vous؟ والجواب: Qui est à l'appareil؟",
+            "خطة الامتحان: vouloir مشروطة (je voudrais) هي الأدب الرسمي، وده المطلوب في المواقف."
+          ],
+          "examLinkAr": "بييجي سؤال اختيار جملة مناسبة للموقف، وسؤال استكمال حوار قصير بين الطبيب والمريض.",
+          "teacherTrickAr": "الفخ: Qu'est-ce qui (سؤال عن شيء فاعل) مش Qu'est-ce que. «Qu'est-ce qui ne va pas؟» لأن اللي مريض هو فاعل فعل، فاسأل نفسك: هل السؤال عن فاعل شيء؟ استخدم qui بعد est-ce que.",
+          "questions": [
+            {
+              "id": "fr-u5-l1-q1",
+              "difficulty": "foundation",
+              "promptAr": "اختر الإجابة الصحيحة: Chez le médecin: .......... ne va pas?",
+              "options": ["Qu'est-ce qui", "Qu'est-ce que", "Qui", "Où"],
+              "correctIndex": 0,
+              "explanationAr": "الموقف القياسي عند الطبيب: Qu'est-ce qui ne va pas? (إيه اللي حصل؟)."
+            },
+            {
+              "id": "fr-u5-l1-q2",
+              "difficulty": "exam",
+              "promptAr": "اختر الإجابة الصحيحة: J'ai mal .......... la tête.",
+              "options": ["à", "de", "sur", "pour"],
+              "correctIndex": 0,
+              "explanationAr": "الألم بيوصف بـ avoir mal à + الجزء: j'ai mal à la tête."
+            },
+            {
+              "id": "fr-u5-l1-q3",
+              "difficulty": "exam",
+              "promptAr": "اختر الإجابة الصحيحة: Le médecin dit: Vous devez ..........",
+              "options": ["vous reposer", "reposer", "se reposer", "reposez"],
+              "correctIndex": 0,
+              "explanationAr": "devoir + فعل انعكاسي في مصدره الكامل: vous devez vous reposer (لازم ترتاح)."
+            },
+            {
+              "id": "fr-u5-l1-q4",
+              "difficulty": "challenge-98",
+              "promptAr": "في مكالمة تليفون تريد أن تتحدث مع أستاذك، اختر الأنسب:",
+              "options": [
+                "Bonjour, je voudrais parler à Monsieur Ali, s'il vous plaît",
+                "Bonjour, je parle Monsieur Ali",
+                "Bonjour, je veux parler à Monsieur Ali maintenant!",
+                "Salut, c'est moi, parle!"
+              ],
+              "correctIndex": 0,
+              "explanationAr": "الأدب الرسمي بالفرنساوي: je voudrais (vouloir مشروطة) + s'il vous plaît، وده المطلوب في مواقف الامتحان."
+            }
+          ]
+        },
+        {
+          "slug": "situation-invitation-restaurant",
+          "titleAr": "العرض والموافقة والمطعم",
+          "quickSummaryAr": "العرض: Tu es libre samedi? / Ça te dit de venir? والموافقة: Avec plaisir. وفي المطعم: Je voudrais... / L'addition, s'il vous plaît.",
+          "deepExplanationAr": [
+            "دعوة: Tu es libre samedi? (أنت فاضي السبت؟) أو On va au ciné? / Ça te dit de venir? (يسعدك تجي؟).",
+            "الموافقة: Avec plaisir / D'accord / Oui, je serai là. والاعتذار: Désolé(e), je suis occupé(e).",
+            "في المطعم: Vous avez choisi? (اختارتوا؟) والجواب: Je voudrais le poulet, s'il vous plaît.",
+            "تعليق على الأكل: C'est délicieux! وطلب الحساب: L'addition, s'il vous plaît.",
+            "الأدب الرسمي دايمًا بيصنع الإجابة الصحيحة: je voudrais أو s'il vous plaît أو Avec plaisir."
+          ],
+          "examLinkAr": "بييجي سؤال اختيار العبارة المناسبة للدعوة أو الموافقة، وسؤال استكمال حوار في المطعم.",
+          "teacherTrickAr": "الفخ: «Ça te dit de...؟» تعبير عرض مشهور، ومش بييجي بعدها à: ça te dit de venir مش ça te dit à venir. احفظها كصيغة واحدة.",
+          "questions": [
+            {
+              "id": "fr-u5-l2-q1",
+              "difficulty": "foundation",
+              "promptAr": "اختر الإجابة الصحيحة: Tu es libre samedi? — Ça .......... dit de venir?",
+              "options": ["te", "tu", "vous", "toi"],
+              "correctIndex": 0,
+              "explanationAr": "تعبير العرض الثابت: ça te dit de + مصدر."
+            },
+            {
+              "id": "fr-u5-l2-q2",
+              "difficulty": "exam",
+              "promptAr": "اختر الموافقة الأنسب على الدعوة:",
+              "options": ["Avec plaisir", "Je suis fatigué", "Non merci", "Je peux pas"],
+              "correctIndex": 0,
+              "explanationAr": "الموافقة القياسية على الدعوة: Avec plaisir (بسرور)."
+            },
+            {
+              "id": "fr-u5-l2-q3",
+              "difficulty": "exam",
+              "promptAr": "اختر الإجابة الصحيحة في المطعم:",
+              "options": [
+                "Je voudrais le poulet, s'il vous plaît",
+                "Je veux poulet!",
+                "Donne poulet",
+                "Poulet, vite!"
+              ],
+              "correctIndex": 0,
+              "explanationAr": "الطلب المهذب: je voudrais + المقالة + s'il vous plaît."
+            },
+            {
+              "id": "fr-u5-l2-q4",
+              "difficulty": "challenge-98",
+              "promptAr": "لطلب الحساب في المطعم تقول:",
+              "options": [
+                "L'addition, s'il vous plaît",
+                "L'argent maintenant",
+                "Donne addition",
+                "Paye!"
+              ],
+              "correctIndex": 0,
+              "explanationAr": "التعبير الثابت في المواقف: L'addition, s'il vous plaît (الحساب لو سمحت)."
+            }
+          ]
+        },
+        {
+          "slug": "situation-gare-achats",
+          "titleAr": "المحطة والأسواق والطريق",
+          "quickSummaryAr": "في المحطة: un billet aller-retour pour... / À quelle heure part le train? وفي الأسواق: Combien coûte...? / Je peux essayer? وللسؤال عن الطريق: Excusez-moi, où est...?",
+          "deepExplanationAr": [
+            "تذكرة السفر: un billet aller (ذهاب) أو un billet aller-retour (ذهاب وعودة) + pour + المدينة.",
+            "موعد القطار: À quelle heure part le train? / Quel est le quai? (منصة كام؟).",
+            "في الأسواق: Combien coûte...? (بكام؟) / Je peux essayer? (أقدر أقيس؟) / C'est trop cher (غالي زيادة).",
+            "للشراء: Je voudrais acheter... / Je prends celui-ci (هات ده).",
+            "للسؤال عن الطريق: Excusez-moi, où est la gare, s'il vous plaît؟ والجواب: Allez tout droit / Tournez à droite / Tournez à gauche / C'est à côté de... (امشي في نص، لف يمين، لف شمال، جنب...).",
+            "خطة الامتحان: الأدب أولًا: Excusez-moi و s'il vous plaît بيخلو أي جواب يبان صحيح."
+          ],
+          "examLinkAr": "بييجي سؤال اختيار جملة السفر أو الشراء الصحيحة، وسؤال استكمال حوار سؤال عن الطريق.",
+          "teacherTrickAr": "الفخ: aller-retour عبارة واحدة تذكرة ذهاب وعودة، مش aller retour بلا شرطة في امتحان الوزارة. واحفظ Tournez à droite (يمين) و à gauche (شمال) لأنهم بييجوا في أسئلة الطريق.",
+          "questions": [
+            {
+              "id": "fr-u5-l3-q1",
+              "difficulty": "foundation",
+              "promptAr": "اختر الإجابة الصحيحة في المحطة:",
+              "options": [
+                "Un billet aller-retour pour Le Caire",
+                "Un billet pour aller-retour Caire",
+                "Billet deux fois Caire",
+                "Je aller Le Caire"
+              ],
+              "correctIndex": 0,
+              "explanationAr": "تذكرة ذهاب وعودة: un billet aller-retour + pour + المدينة."
+            },
+            {
+              "id": "fr-u5-l3-q2",
+              "difficulty": "exam",
+              "promptAr": "اختر الإجابة الصحيحة: À quelle heure .......... le train?",
+              "options": ["part", "partez", "pars", "partons"],
+              "correctIndex": 0,
+              "explanationAr": "الفاعل le train مفرد، فتصريف partir: part."
+            },
+            {
+              "id": "fr-u5-l3-q3",
+              "difficulty": "exam",
+              "promptAr": "اختر الإجابة الصحيحة: Combien .......... ce pull?",
+              "options": ["coûte", "coûtes", "coûtent", "coûter"],
+              "correctIndex": 0,
+              "explanationAr": "ce pull مفرد، فتصريف coûter: coûte (بكام ده؟)."
+            },
+            {
+              "id": "fr-u5-l3-q4",
+              "difficulty": "challenge-98",
+              "promptAr": "اختر الجملة الأنسب للسؤال عن الطريق:",
+              "options": [
+                "Excusez-moi, où est la gare, s'il vous plaît?",
+                "Gare où?",
+                "La gare est où vite!",
+                "Tu sais gare?"
+              ],
+              "correctIndex": 0,
+              "explanationAr": "الصيغة الرسمية اللي بيجي معها الجواب: Excusez-moi + سؤال + s'il vous plaît."
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

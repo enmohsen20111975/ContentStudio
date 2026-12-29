@@ -1,0 +1,704 @@
+{
+  "subject": "english",
+  "gradeLabelAr": "الصف الثالث الثانوي",
+  "status": "draft-needs-teacher-review",
+  "units": [
+    {
+      "slug": "tenses-mastery",
+      "titleAr": "الأزمنة: أهم فروقات الامتحان",
+      "summaryAr": "أهم فريق أزمنة في امتحان الوزارة: فرق المضارع التام والماضي البسيط، وأشكال المستقبل الثلاثة ووقت استخدام كل واحد.",
+      "lessons": [
+        {
+          "slug": "present-perfect-past-simple",
+          "titleAr": "المضارع التام مقابل الماضي البسيط",
+          "quickSummaryAr": "لو فيه وقت محدد وخلص (yesterday / ago / last week) يبقى past simple. لو النتيجة لسه وصلت لدلوقتي أو المدة مفتوحة (since / for / just / yet / ever) يبقى present perfect.",
+          "deepExplanationAr": [
+            "الماضي البسيط: حدث خلص في وقت محدد في الماضي. الكلمات الدالة: yesterday, last week, ago, in 2019, then.",
+            "المضارع التام: حدث اتمل ونتيجته لسه شغالة دلوقتي، أو مدة مفتوحة. الكلمات الدالة: since, for, just, already, yet, ever, never, recently, so far.",
+            "التركيب: have/has + التصريف الثالث (P.P). السؤال: Have you visited..? والنفي: haven't/hasn't + P.P.",
+            "خطة الامتحان: دوّر على كلمة الدلالة الأول قبل ما تشوف الخيارات، لأنها اللي بتحسم الجواب فورًا.",
+            "بصّ بالك: لو فيه جملة بتوصف حياة الإنسان لحد دلوقتي زي «He has lived here since 2015» مش بنقول lived أبداً لأن المدة لسه مفتوحة."
+          ],
+          "examLinkAr": "بييجي سؤال اختيار بين have + P.P والماضي البسيط حسب كلمة الدلالة، وبييجي في قطعة الفهم سؤال عن زمن الجملة اللي بيحيل عليها السؤال.",
+          "teacherTrickAr": "الفخ: كلمة ago أو last تحول أي جملة لماضي بسيط حتى لو فيه have. ودي الحيلة: انظر لحرف واحد: ago = past، since = perfect. لو حفظت الفريق ده أديت أي سؤال زمن في ثانيتين.",
+          "questions": [
+            {
+              "id": "en-u1-l1-q1",
+              "difficulty": "foundation",
+              "promptAr": "اختر الإجابة الصحيحة: I ......... my homework two hours ago.",
+              "options": ["finished", "have finished", "finish", "was finishing"],
+              "correctIndex": 0,
+              "explanationAr": "كلمة ago بتدل على وقت محدد خلص، فهذا ماضي بسيط: finished."
+            },
+            {
+              "id": "en-u1-l1-q2",
+              "difficulty": "exam",
+              "promptAr": "اختر الإجابة الصحيحة: She ......... in Cairo since 2015.",
+              "options": ["has lived", "lived", "lives", "is living"],
+              "correctIndex": 0,
+              "explanationAr": "since تعني بداية مدة لسه شغالة لحد دلوقتي، فنستخدم المضارع التام: has lived."
+            },
+            {
+              "id": "en-u1-l1-q3",
+              "difficulty": "exam",
+              "promptAr": "اختر الإجابة الصحيحة: .......... you ever .......... London?",
+              "options": ["Have — visited", "Did — visit", "Do — visit", "Are — visiting"],
+              "correctIndex": 0,
+              "explanationAr": "ever كلمة دلالة على خبرة الحياة لحد الآن، فهي مع المضارع التام: Have you ever visited."
+            },
+            {
+              "id": "en-u1-l1-q4",
+              "difficulty": "challenge-98",
+              "promptAr": "اختر الإجابة الصحيحة: I .......... to Aswan three times, and last time I .......... there in 2022.",
+              "options": ["have been — went", "went — have been", "have been — have gone", "was — was"],
+              "correctIndex": 0,
+              "explanationAr": "three times خبرة حياة لحد الآن = have been؛ وlast time + in 2022 وقت محدد خلص = went. سؤال يجمع الأزمنة معًا وهو من أقوى أسئلة التحدي."
+            }
+          ]
+        },
+        {
+          "slug": "future-forms",
+          "titleAr": "أشكال المستقبل: will و going to والمضارع المستمر",
+          "quickSummaryAr": "will للقرار الفوري والعرض والتنبؤ بدون دليل. going to للخطة المقررة أو التنبؤ بدليل. والمضارع المستمر للترتيبات الثابتة بالموعد.",
+          "deepExplanationAr": [
+            "will: قرار اتخد في لحظة الكلام، أو عرض مساعدة، أو تنبؤ بدون دليل: «I will help you».",
+            "going to: نية مقررة قبل الكلام، أو تنبؤ مبنى على دليل ظاهر: «Look at the clouds! It is going to rain».",
+            "المضارع المستمر: ترتيب ثابت بموعد وحجز: «We are meeting the manager at 10 tomorrow».",
+            "خطة الامتحان: اسأل نفسك هل فيه دليل ظاهر؟ يبقى going to. هل القرار لحظي؟ will. هل فيه حجز أو موعد؟ مضارع مستمر.",
+            "بصّ بالك: «I will pay it, I decided yesterday» غلط لأن القرار اتخد قبل الكلام، فالأصح am going to pay."
+          ],
+          "examLinkAr": "بييجي سؤال موقف محاوري يحدد القرار اللحظي أو الخطة المسبقة، وسؤال تنبؤ بالدليل في صور وصف سما أو طقس.",
+          "teacherTrickAr": "الفخ: وجود «decided / planned / booked» في الجملة معناه إن القرار قديم، فـ will مش هيكون إجابة. ادور على القرار القديم = going to، والقرار الجديد = will.",
+          "questions": [
+            {
+              "id": "en-u1-l2-q1",
+              "difficulty": "foundation",
+              "promptAr": "اختر الإجابة الصحيحة: Look at those black clouds! It ......... rain.",
+              "options": ["is going to", "will", "rains", "is raining"],
+              "correctIndex": 0,
+              "explanationAr": "الغيوم السوداء دليل ظاهر على المطر، والتنبؤ بدليل = going to."
+            },
+            {
+              "id": "en-u1-l2-q2",
+              "difficulty": "exam",
+              "promptAr": "اختر الإجابة الصحيحة: A: The phone is ringing. B: I ......... answer it.",
+              "options": ["will", "am going to", "am answering", "answered"],
+              "correctIndex": 0,
+              "explanationAr": "القرار اتخذ في لحظة الكلام كعرض خدمة، فنستخدم will."
+            },
+            {
+              "id": "en-u1-l2-q3",
+              "difficulty": "exam",
+              "promptAr": "اختر الإجابة الصحيحة: We ......... our cousins tomorrow — we booked the tickets last week.",
+              "options": ["are visiting", "will visit", "visited", "would visit"],
+              "correctIndex": 0,
+              "explanationAr": "حجز التذاكر ترتيب ثابت بموعد، والمضارع المستمر هو اللي بيجي مع الترتيبات المؤكدة."
+            },
+            {
+              "id": "en-u1-l2-q4",
+              "difficulty": "challenge-98",
+              "promptAr": "اختر الإجابة الصحيحة: Don't worry about the bill; I ......... pay it — I decided yesterday.",
+              "options": ["am going to", "will", "will be paying", "pay"],
+              "correctIndex": 0,
+              "explanationAr": "القرار اتخذ قبل الكلام (decided yesterday)، فالنية المقررة = am going to، مش will."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "passive-voice",
+      "titleAr": "المبني للمجهول",
+      "summaryAr": "تحويل الجملة للمجهول في كل الأزمنة مع المبني للمجهول مع الأفعال المساعدة وأفعال التقرير.",
+      "lessons": [
+        {
+          "slug": "passive-rules-tenses",
+          "titleAr": "قواعد المبني للمجهول في الأزمنة",
+          "quickSummaryAr": "القاعدة الذهبية: be + التصريف الثالث. لو الفعل لازم فاعل، ابدأ بالـ be المتناسب مع الزمن (am/is/are — was/were — has/have been) وبعدين P.P وبعدين by الفاعل.",
+          "deepExplanationAr": [
+            "المبني للمجهول بيركز على الحدث مش على الفاعل، وتركيبه: be + P.P (+ by الفاعل لو لزم).",
+            "في الأزمنة: المضارع البسيط am/is/are + P.P، والماضي was/were + P.P، والمضارع التام has/have been + P.P، والمستقبل will be + P.P، والمضارع المستمر is/are being + P.P.",
+            "الفاعل الحقيقي يجي بعد by، والأداة تجي بعد with: written with a pen.",
+            "الأفعال اللي بتاخد مفعولين زي give/offer/send بتتكون لها طريقتان: I was given a prize أو A prize was given to me.",
+            "خطوة التحويل: افحص الزمن الأصلي → اختار شكل be المناسب → حط التصريف الثالث → لف الفاعل بعد by."
+          ],
+          "examLinkAr": "بييجي سؤال تحويل جملة مباشر من المعلوم للمجهول في زمن محدد، وسؤال اختيار الصيغة الصحيحة في جملة ناقصة، وبييجي في قطعة سؤال على معنى الجملة المجهولة.",
+          "teacherTrickAr": "الفخ: اختيار التصريف الأول بدل الثالث بعد be، زي saying بدل said أو gave بدل given. أي جملة فيها be + فعل، لازم التصريف الثالث أو مفيش إجابة.",
+          "questions": [
+            {
+              "id": "en-u2-l1-q1",
+              "difficulty": "foundation",
+              "promptAr": "اختر الإجابة الصحيحة: The letter ......... by Ali yesterday.",
+              "options": ["was posted", "is posted", "has posted", "posted"],
+              "correctIndex": 0,
+              "explanationAr": "yesterday ماضي بسيط + المبني للمجهول = was + P.P: was posted."
+            },
+            {
+              "id": "en-u2-l1-q2",
+              "difficulty": "exam",
+              "promptAr": "اختر الإجابة الصحيحة: English ......... all over the world.",
+              "options": ["is spoken", "speaks", "is speaking", "spoken"],
+              "correctIndex": 0,
+              "explanationAr": "الجملة معلومة عامة في المضارع البسيط، والمبني للمجهول هنا is + P.P: is spoken."
+            },
+            {
+              "id": "en-u2-l1-q3",
+              "difficulty": "exam",
+              "promptAr": "اختر الإجابة الصحيحة: The bridge ......... since last year.",
+              "options": ["has been repaired", "repaired", "is repaired", "was repairing"],
+              "correctIndex": 0,
+              "explanationAr": "since بداية مدة لسه شغالة، والمبني للمجهول في المضارع التام = has been + P.P."
+            },
+            {
+              "id": "en-u2-l1-q4",
+              "difficulty": "challenge-98",
+              "promptAr": "اختر الصيغة الصحيحة للمجهول من جملة: They gave me a prize.",
+              "options": ["I was given a prize", "I gave a prize", "A prize gave me", "I was gave a prize"],
+              "correctIndex": 0,
+              "explanationAr": "give بتاخد مفعولين، فيكون الشخص فاعلًا للمجهول: I was given a prize، ولا يجوز was gave لأن gave ماضي مش تصريف ثالث."
+            }
+          ]
+        },
+        {
+          "slug": "passive-modals-reporting",
+          "titleAr": "المبني للمجهول مع الأفعال المساعدة وأفعال التقرير",
+          "quickSummaryAr": "مع المساعدة: must/can/will + be + P.P. وللتعبير عن نقل القول: It is said that... أو He is said to be...",
+          "deepExplanationAr": [
+            "الأفعال المساعدة في المجهول: فعل مساعد + be + P.P: must be finished، will be built، can be done.",
+            "النفي مع المساعدة في المجهول: mustn't be + P.P، ولا يجوز must to be.",
+            "أفعال التقرير مثل say/think/believe/report ليها صيغتان للمجهول: It is said that he is rich أو He is said to be rich.",
+            "للتجميل في الماضي: He is said to have been rich — أي is said to + have + P.P.",
+            "خطة الامتحان: انظر للكلمة الأولى بعد الفاعل: must → be، أو said → to be. دي البوابة اللي بتفتح السؤال."
+          ],
+          "examLinkAr": "بييجي سؤال اختيار المجهول مع must أو will، وسؤال تحويل It is said that إلى صيغة الفاعل، وبييجي في قطعة عن الأخبار.",
+          "teacherTrickAr": "الفخ: إضافة to بعد must في المجهول (must to be) — غلط! المساعدة مباشرة على be: must be. وكذلك في أفعال التقرير: is said to be مش is said being.",
+          "questions": [
+            {
+              "id": "en-u2-l2-q1",
+              "difficulty": "foundation",
+              "promptAr": "اختر الإجابة الصحيحة: The wall ......... painted tomorrow.",
+              "options": ["will be", "will", "is being", "was"],
+              "correctIndex": 0,
+              "explanationAr": "tomorrow مستقبل + المبني للمجهول = will be + P.P: will be painted."
+            },
+            {
+              "id": "en-u2-l2-q2",
+              "difficulty": "exam",
+              "promptAr": "اختر الإجابة الصحيحة: The report ......... finished by 5 o'clock.",
+              "options": ["must be", "must", "must have to be", "must been"],
+              "correctIndex": 0,
+              "explanationAr": "must فعل مساعد، فالمبني للمجهول: must + be + P.P: must be finished."
+            },
+            {
+              "id": "en-u2-l2-q3",
+              "difficulty": "exam",
+              "promptAr": "اختر الإجابة الصحيحة: It is said that he is rich. Same as:",
+              "options": ["He is said to be rich", "He said he is rich", "He is rich it is said", "He says to be rich"],
+              "correctIndex": 0,
+              "explanationAr": "أفعال التقرير ليها صيغة فاعل: is/are said to + be في المضارع: He is said to be rich."
+            },
+            {
+              "id": "en-u2-l2-q4",
+              "difficulty": "challenge-98",
+              "promptAr": "اختر الإجابة الصحيحة: Someone ......... my wallet; it isn't in my bag!",
+              "options": ["must have taken", "must take", "can't have taken", "might be taken"],
+              "correctIndex": 0,
+              "explanationAr": "استنتاج مؤكد عن حدث في الماضي = must have + P.P: must have taken. الأدلة (المحفظة مش موجودة) بتأكد الحكم."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "reported-speech",
+      "titleAr": "الكلام المنقول",
+      "summaryAr": "تحويل القول المباشر لغير مباشر: رجوع الزمن خطوة، وتغيير الضمائر والوقت والمكان، وترتيب الجملة في السؤال المنقول.",
+      "lessons": [
+        {
+          "slug": "reported-statements-questions",
+          "titleAr": "نقل الجمل الخبرية والاستفهامية",
+          "quickSummaryAr": "الخبرية: said (that) + جملة زمنها بترجع خطوة. السؤال: asked + if أو أداة الاستفهام + ترتيب الجملة الخبرية (فعل بعد الفاعل، مفيش do).",
+          "deepExplanationAr": [
+            "الخطوة الزمنية: مضارع → ماضي، ماضي → ماضي تام، will → would، can → could، must → had to.",
+            "تغييرات الوقت والمكان: now → then، today → that day، tomorrow → the following day، yesterday → the day before، here → there، this → that، ago → before.",
+            "السؤال بنعم أو لا: asked + if/whether + جملة خبرية: He asked me if I had finished.",
+            "السؤال بأداة استفهام: asked + الأداة + فاعل + فعل (بدون do وبدون ترتيب سؤال): She asked me where I lived.",
+            "خطة الامتحان: قلّب الجملة لخبرية قبل الحكم على الزمن، وافحص الضمائر والوقت لأنهم بيطلعوا الاختلاف."
+          ],
+          "examLinkAr": "بييجي سؤال تحويل مباشر من الكلام المباشر للمنقول، وسؤال ترتيب الجملة المنقولة، وسؤال تغيير كلمة الوقت (tomorrow → the following day).",
+          "teacherTrickAr": "الفخ: ترتيب السؤال بعد الأداة أو وجود do. السؤال المنقول بيرجع لترتيب الخبرية: She asked me where I lived مش where did I live. ودي الحيلة اللي بتحسم السؤال.",
+          "questions": [
+            {
+              "id": "en-u3-l1-q1",
+              "difficulty": "foundation",
+              "promptAr": "اختر الإجابة الصحيحة: He said, «I am tired». → He said that he ......... tired.",
+              "options": ["was", "is", "has been", "will be"],
+              "correctIndex": 0,
+              "explanationAr": "الكلام المنقول بيرجع الزمن خطوة: am مضارع → was ماضي."
+            },
+            {
+              "id": "en-u3-l1-q2",
+              "difficulty": "exam",
+              "promptAr": "اختر الإجابة الصحيحة: She asked me where I .........",
+              "options": ["lived", "live", "am living", "do live"],
+              "correctIndex": 0,
+              "explanationAr": "السؤال المنقول بيرجع لترتيب الخبرية (فاعل + فعل) والزمن بيرجع خطوة: lived."
+            },
+            {
+              "id": "en-u3-l1-q3",
+              "difficulty": "exam",
+              "promptAr": "اختر الإجابة الصحيحة: He asked me .......... I had finished my homework.",
+              "options": ["if", "what", "that", "do"],
+              "correctIndex": 0,
+              "explanationAr": "السؤال بنعم أو لا في المنقول بيُدخل بـ if أو whether، مش بأداة استفهام ولا بـ that."
+            },
+            {
+              "id": "en-u3-l1-q4",
+              "difficulty": "challenge-98",
+              "promptAr": "اختر الصيغة الصحيحة: «We will travel tomorrow,» they said.",
+              "options": [
+                "They said they would travel the following day",
+                "They said they would travel tomorrow",
+                "They said we would travel tomorrow",
+                "They say they would travel the next day"
+              ],
+              "correctIndex": 0,
+              "explanationAr": "will → would، وtomorrow → the following day، والضمير we → they. كل التغييرات الثلاثة لازم تتحقق معًا."
+            }
+          ]
+        },
+        {
+          "slug": "reported-requests-suggestions",
+          "titleAr": "نقل الطلبات والأوامر والاقتراحات",
+          "quickSummaryAr": "الأمر: told + المفعول + to + المصدر. الطلب: asked + المفعول + to + المصدر. الاقتراح: suggested + فعل بـ ing. والنفي: not to + المصدر.",
+          "deepExplanationAr": [
+            "الأمر: told/ordered + مفعول + to + مصدر: He told me to be quiet.",
+            "الطلب: asked + مفعول + to + مصدر: She asked me to help her.",
+            "النفي في الأمر والطلب: not to + مصدر: He warned us not to touch the wires.",
+            "الاقتراح: suggested + فعل بـ ing أو suggested that + فاعل + فعل: She suggested going to the club.",
+            "أفعال التقرير المهمة: offered + to + مصدر (عرض)، advised + مفعول + to + مصدر (نصح)، warned + مفعول + not to (تحذير)."
+          ],
+          "examLinkAr": "بييجي سؤال نقل أمر أو طلب، وسؤال على النفي المنقول (not to)، وسؤال اختيار فعل التقرير المناسب للموقف.",
+          "teacherTrickAr": "الفخ: suggested + to + مصدر — غلط! suggested بيجي معها فعل بـ ing مباشرة، أو جملة بأداة that. ودي أكتر حاجة بتسقط في سؤال الاقتراح.",
+          "questions": [
+            {
+              "id": "en-u3-l2-q1",
+              "difficulty": "foundation",
+              "promptAr": "اختر الإجابة الصحيحة: He told me ......... quiet.",
+              "options": ["to be", "be", "being", "was"],
+              "correctIndex": 0,
+              "explanationAr": "الأمر المنقول: told + مفعول + to + مصدر: told me to be quiet."
+            },
+            {
+              "id": "en-u3-l2-q2",
+              "difficulty": "exam",
+              "promptAr": "اختر الإجابة الصحيحة: She suggested ......... to the club.",
+              "options": ["going", "to go", "go", "went"],
+              "correctIndex": 0,
+              "explanationAr": "suggested تأتي معها فعل بـ ing مباشرة، مش to + مصدر."
+            },
+            {
+              "id": "en-u3-l2-q3",
+              "difficulty": "exam",
+              "promptAr": "اختر الإجابة الصحيحة: «Don't touch the wires,» the teacher warned us. → The teacher warned us ......... the wires.",
+              "options": ["not to touch", "to not touch", "don't touch", "not touching"],
+              "correctIndex": 0,
+              "explanationAr": "النفي في الأمر والطلب المنقول: not to + مصدر: warned us not to touch."
+            },
+            {
+              "id": "en-u3-l2-q4",
+              "difficulty": "challenge-98",
+              "promptAr": "اختر الإجابة الصحيحة: «Would you like me to carry the box?» he said. → He ......... to carry the box.",
+              "options": ["offered", "asked me carry", "suggested", "told me"],
+              "correctIndex": 0,
+              "explanationAr": "عرض خدمة في شكل سؤال لطف = offered + to + مصدر: He offered to carry the box."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "conditionals-wish-deduction",
+      "titleAr": "الشرطية والتمني والاستنتاج",
+      "summaryAr": "الشرطية الثلاثة مع wish و if only، وأفعال الاستنتاج must و can't و may مع used to و be used to.",
+      "lessons": [
+        {
+          "slug": "conditionals-types-1-2-3",
+          "titleAr": "الشرطية: الأنواع الثلاثة و wish",
+          "quickSummaryAr": "نوع 1: If + مضارع، will + مصدر (ممكن يحصل). نوع 2: If + ماضي، would + مصدر (خيالي في الحاضر). نوع 3: If + ماضي تام، would have + P.P (ندم على الماضي). و wish + ماضي = تمني في الحاضر، و wish + ماضي تام = ندم على الماضي.",
+          "deepExplanationAr": [
+            "النوع الأول: شرط ممكن تحققه: If it rains, we won't go out.",
+            "النوع الثاني: شرط خيالي في الحاضر أو المستقبل: If I were you, I would apologise.",
+            "النوع الثالث: ندم على ماضٍ لم يحدث: If she had studied, she would have passed.",
+            "wish / if only + ماضي بسيط: تمني تغيير الحاضر: I wish I had a car.",
+            "wish / if only + ماضي تام: ندم على حدث ماضٍ: I wish I had studied harder.",
+            "خطة الامتحان: قارن زمن الشرط مع النتيجة: مضارع → will، ماضي → would، ماضي تام → would have + P.P."
+          ],
+          "examLinkAr": "بييجي سؤال اختيار الزمن في النوع، وسؤال تحويل النوع الثالث، وسؤال wish بين الماضي البسيط والماضي التام.",
+          "teacherTrickAr": "الفخ: لو لقيت would have في النتيجة، الشرط لازم يكون ماضي تام (had + P.P)، وأي اختيار تاني غلط. ولو لقيت wish + last year أو yesterday، يبقى ندم على الماضي = ماضي تام.",
+          "questions": [
+            {
+              "id": "en-u4-l1-q1",
+              "difficulty": "foundation",
+              "promptAr": "اختر الإجابة الصحيحة: If it ......... tomorrow, we won't go out.",
+              "options": ["rains", "will rain", "rained", "had rained"],
+              "correctIndex": 0,
+              "explanationAr": "النوع الأول: If + مضارع بسيط، ونتيجته will. فالشرط: rains."
+            },
+            {
+              "id": "en-u4-l1-q2",
+              "difficulty": "exam",
+              "promptAr": "اختر الإجابة الصحيحة: If I ......... you, I would apologise.",
+              "options": ["were", "am", "will be", "had been"],
+              "correctIndex": 0,
+              "explanationAr": "النوع الثاني (خيال في الحاضر): If + ماضي بسيط، والنتيجة would + مصدر."
+            },
+            {
+              "id": "en-u4-l1-q3",
+              "difficulty": "exam",
+              "promptAr": "اختر الإجابة الصحيحة: If she had studied, she ......... the exam.",
+              "options": ["would have passed", "would pass", "passed", "will pass"],
+              "correctIndex": 0,
+              "explanationAr": "النوع الثالث: If + ماضي تام، والنتيجة would have + P.P: would have passed."
+            },
+            {
+              "id": "en-u4-l1-q4",
+              "difficulty": "challenge-98",
+              "promptAr": "اختر الإجابة الصحيحة: I wish I ......... harder last year.",
+              "options": ["had studied", "study", "studied", "would study"],
+              "correctIndex": 0,
+              "explanationAr": "wish + last year تمني على الماضي = ماضي تام: had studied، مش ماضي بسيط."
+            }
+          ]
+        },
+        {
+          "slug": "modals-deduction-used-to",
+          "titleAr": "أفعال الاستنتاج و used to",
+          "quickSummaryAr": "must be = متأكد إنه صح. can't be = متأكد إنه غلط. may/might be = ممكن. وفي الماضي: must have + P.P. و used to + مصدر = عادة قديمة توقفت، و be used to + ing = معتاد عليها.",
+          "deepExplanationAr": [
+            "must be: استنتاج مؤكد إن الحكم صحيح في الحاضر.",
+            "can't be: استنتاج مؤكد إن الحكم مستحيل.",
+            "may / might / could be: احتمال غير مؤكد.",
+            "الاستنتاج عن الماضي: must have + P.P (متأكد)، can't have + P.P (مستحيل)، might have + P.P (ممكن).",
+            "used to + مصدر: عادة قديمة انقطعت: My grandfather used to smoke.",
+            "be used to + فعل بـ ing أو اسم: معتاد على حاجة حالية: I am used to waking up early."
+          ],
+          "examLinkAr": "بييجي سؤال اختيار فعل الاستنتاج حسب درجة التأكد، وسؤال الفرق بين used to و be used to، وسؤال استنتاج عن الماضي.",
+          "teacherTrickAr": "الفخ: used to + مصدر انقطعت، لكن be used to + ing معناها معتاد دلوقتي! لو لقيت ing بعد used يبقى فيه be قبلها غالبًا. ودي الحيلة: لو القاعدة انقطعت قول used to + مصدر، ولو شغالة قول am used to + ing.",
+          "questions": [
+            {
+              "id": "en-u4-l2-q1",
+              "difficulty": "foundation",
+              "promptAr": "اختر الإجابة الصحيحة: He ......... be ill; I'm not sure, but it's possible.",
+              "options": ["may", "must", "can't", "shouldn't"],
+              "correctIndex": 0,
+              "explanationAr": "احتمال غير مؤكد في الحاضر = may be."
+            },
+            {
+              "id": "en-u4-l2-q2",
+              "difficulty": "exam",
+              "promptAr": "اختر الإجابة الصحيحة: That ......... be Ahmed at the door — he's in London now!",
+              "options": ["can't", "must", "may", "should"],
+              "correctIndex": 0,
+              "explanationAr": "الدليل (هو في لندن) يستحيل أن يكون هو، فالاستنتاج السلبي المؤكد = can't be."
+            },
+            {
+              "id": "en-u4-l2-q3",
+              "difficulty": "exam",
+              "promptAr": "اختر الإجابة الصحيحة: My grandfather ......... smoke, but he stopped ten years ago.",
+              "options": ["used to", "is used to", "use to", "would used"],
+              "correctIndex": 0,
+              "explanationAr": "عادة قديمة انقطعت (he stopped) = used to + مصدر."
+            },
+            {
+              "id": "en-u4-l2-q4",
+              "difficulty": "challenge-98",
+              "promptAr": "اختر الإجابة الصحيحة: I ......... waking up early because I do it every day.",
+              "options": ["am used to", "used to", "use to", "would"],
+              "correctIndex": 0,
+              "explanationAr": "العادة الحالية اللي اتأقلمت عليها = be used to + فعل بـ ing: am used to waking up."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "confusables-collocations",
+      "titleAr": "الكلمات المتشابهة والمتلازمات",
+      "summaryAr": "الكلمات اللي بتنزل درجات بسبب التشابه (win/beat، lend/borrow، say/tell، cost/pay/spend/take، affect/effect) والمتلازمات الشائعة (do/make/take).",
+      "lessons": [
+        {
+          "slug": "false-friends-confusables",
+          "titleAr": "الكلمات المتشابهة الأكثر سقوطًا",
+          "quickSummaryAr": "win ماتش و beat فريق. lend بتديك و borrow بتاخد. tell + الشخص و say + الكلام. cost للسعر و pay for الدفع و spend للوقت والفلوس و take للوقت المستغرق. affect فعل و effect اسم.",
+          "deepExplanationAr": [
+            "win + المباراة/الجائزة، و beat + الفريق/الشخص: We won the match / We beat the other team.",
+            "lend + to الشخص (بتديك)، و borrow + from الشخص (بتاخد): Can you lend me your pen? / Can I borrow your pen?",
+            "tell + الشخص (tell me) و say + الكلام (say it) أو say to + الشخص.",
+            "cost: الشيء بتكلف فلوس (The trip costs money)، و pay + for الشيء (الشخص بيدفع)، و spend: الشخص بيقضي وقت أو فلوس (spend money on)، و take: الحدث بياخد وقت (The trip took three hours).",
+            "affect فعل (بالتأثير)، و effect اسم (التأثير نفسه): The news affected everyone / The effect was immediate.",
+            "lose: تخسر حاجة (lose a match/keys)، و miss: تفوّت حدث (miss the bus/class)."
+          ],
+          "examLinkAr": "بييجي سؤال اختيار الكلمة الصحيحة في جملة ناقصة، وبييجي في قطعة الفهم سؤال معنى الكلمة من السياق.",
+          "teacherTrickAr": "الفخ: beat و win معًا في سؤال واحد. الذكرى السريعة: win شئها هدف أو جائزة (win a match)، و beat شئها الخصم (beat the team). ودي الحيلة: الفريق بيتهزم بـ beat، والمباراة بتتكسب بـ win.",
+          "questions": [
+            {
+              "id": "en-u5-l1-q1",
+              "difficulty": "foundation",
+              "promptAr": "اختر الإجابة الصحيحة: We ......... the match 2-1.",
+              "options": ["won", "beat", "gained", "got"],
+              "correctIndex": 0,
+              "explanationAr": "اللعبة/المباراة نفسها مفعول بـ win: won the match. أما beat فمفعولها الخصم أو الفريق."
+            },
+            {
+              "id": "en-u5-l1-q2",
+              "difficulty": "exam",
+              "promptAr": "اختر الإجابة الصحيحة: Can you ......... me your dictionary?",
+              "options": ["lend", "borrow", "rent", "hire"],
+              "correctIndex": 0,
+              "explanationAr": "الشخص اللي بيتسلف يديك = lend + الشخص. أما borrow فبتاخد أنت من حد تاني."
+            },
+            {
+              "id": "en-u5-l1-q3",
+              "difficulty": "exam",
+              "promptAr": "اختر الإجابة الصحيحة: The trip ......... us three hours.",
+              "options": ["took", "spent", "paid", "cost"],
+              "correctIndex": 0,
+              "explanationAr": "الحدث اللي بياخد وقت = take + الشخص + مدة: The trip took us three hours."
+            },
+            {
+              "id": "en-u5-l1-q4",
+              "difficulty": "challenge-98",
+              "promptAr": "اختر الإجابة الصحيحة: The news ......... everyone deeply, and the ......... was immediate.",
+              "options": ["affected — effect", "effected — affect", "affected — affect", "effected — effect"],
+              "correctIndex": 0,
+              "explanationAr": "affect فعل بيتأثر بعدها مفعول (affected everyone)، و effect اسم يحتاج أداة قبلها (the effect). الفعل والاسم في نفس السؤال ده التحدي."
+            }
+          ]
+        },
+        {
+          "slug": "exam-collocations",
+          "titleAr": "المتلازمات الشائعة: do / make / take",
+          "quickSummaryAr": "do homework / do a mistake غلط! الصح: make a mistake. والحفظ: make decision / friends / progress، و do homework / business / exercise، و take a photo / exam / an umbrella.",
+          "deepExplanationAr": [
+            "do: homework, business, exercise, a favour, the shopping.",
+            "make: a decision, a mistake, friends, progress, noise, money.",
+            "take: a photo, an exam, an umbrella, medicine, a rest, place.",
+            "التباس شائع: make a decision (مش do)، و pay attention (مش give).",
+            "keep in touch with / get in touch with: البقاء والتواصل مع حد.",
+            "خطة الامتحان: استنتج المتلازمة من الساقط، ولو مش متأكد اعرف إن do للأعمال والواجبات، و make للقرارات والأخطاء."
+          ],
+          "examLinkAr": "بييجي سؤال اختيار فعل المتلازمة الصحيح، وبييجي في قطعة سؤال على المتلازمات الشائعة.",
+          "teacherTrickAr": "الفخ: mix-up بين make a mistake و do a mistake. الذكرى السريعة: كل حاجة بتتصنع حديثًا (قرار، غلطة، تقدم، أصدقاء) = make. كل حاجة بتنفذ (واجب، عمل، تمرين) = do.",
+          "questions": [
+            {
+              "id": "en-u5-l2-q1",
+              "difficulty": "foundation",
+              "promptAr": "اختر الإجابة الصحيحة: I need to ......... a decision soon.",
+              "options": ["make", "do", "say", "give"],
+              "correctIndex": 0,
+              "explanationAr": "المتلازمة الثابتة: make a decision، مش do أو say."
+            },
+            {
+              "id": "en-u5-l2-q2",
+              "difficulty": "exam",
+              "promptAr": "اختر الإجابة الصحيحة: You should ......... more attention in class.",
+              "options": ["pay", "give", "take", "make"],
+              "correctIndex": 0,
+              "explanationAr": "المتلازمة: pay attention، مش give أو take."
+            },
+            {
+              "id": "en-u5-l2-q3",
+              "difficulty": "exam",
+              "promptAr": "اختر الإجابة الصحيحة: Let's ......... in touch after the exam.",
+              "options": ["keep", "do", "make", "take"],
+              "correctIndex": 0,
+              "explanationAr": "المتلازمة: keep in touch with، مش do أو make."
+            },
+            {
+              "id": "en-u5-l2-q4",
+              "difficulty": "challenge-98",
+              "promptAr": "اختر الإجابة الصحيحة: He ......... a big mistake and ......... progress at all.",
+              "options": ["made — didn't make", "did — didn't do", "made — didn't do", "did — didn't make"],
+              "correctIndex": 0,
+              "explanationAr": "make a mistake و make progress الاتنين بالمجمل مع make. المزج بين متلازمتين في جملة واحدة ده التحدي الحقيقي."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "great-expectations-reading",
+      "titleAr": "Great Expectations وأسئلة الفهم",
+      "summaryAr": "ملخص الرواية للامتحان مع أسئلة الفهم على الفصول المهمة، واستراتيجية قطعة الفهم في الامتحان.",
+      "lessons": [
+        {
+          "slug": "ge-early-chapters",
+          "titleAr": "Great Expectations (1): فصول البداية",
+          "quickSummaryAr": "بايب طفل يتيم عايش مع أخته وجوز صانع الحنين. قابل مجرم هارب في المقبرة وسرقله أكل ومبرد. وبعدين دخل ساتِس هاوس واتقابل مع إستلا والسيدة Miss Havisham، وإستلا اهانته فحس بالخجل من حياته.",
+          "deepExplanationAr": [
+            "الرواية للكاتب Charles Dickens، وبتحكي قصة Pip (Philip Pirrip) طفل يتيم.",
+            "بايب اتربى عند أخته Mrs Joe وعريسها Joe Gargery صانع الحنين (blacksmith) في مستنقعات Kent.",
+            "أول لقاء: قابل مجرم هارب اسمه Magwitch في مقبرة المستنقعات، وسرقله طعام ومبرد (file) من البيت.",
+            "بعد كده اتبعت لـ Satis House عشان يلعب مع Estella، تلميذة Miss Havisham اللي خطيبها خانها في يوم العرس، فوقفت الساعات في البيت ولبست فستان العرس مدى الحياة.",
+            "بايب وقع في حب إستلا، واتخجل من حياته البسيطة وعايز يبقى gentleman.",
+            "الهدف من السؤال هنا فهم الشخصيات والأماكن: Pip, Joe, Magwitch, Estella, Miss Havisham, Satis House."
+          ],
+          "examLinkAr": "بييجي سؤال عن الشخصيات والأماكن في الفصول الأولى، وسؤال سبب ونتيجة (لماذا تأثر بايب بـ إستلا)، وسؤال معنى كلمة من الفصل.",
+          "teacherTrickAr": "الفخ: الخلط بين Magwitch (المجرم اللي بايب سرقله أكل) و Miss Havisham (اللي كان بايب يظن إنها بتساعدة فلوس). لو السؤال عن اللقاء الأول فالجواب Magwitch في المقبرة.",
+          "questions": [
+            {
+              "id": "en-u6-l1-q1",
+              "difficulty": "foundation",
+              "promptAr": "من ربى Pip بعد وفاة والديه؟",
+              "options": ["His sister and her husband Joe Gargery", "Miss Havisham", "Magwitch", "Mr Jaggers"],
+              "correctIndex": 0,
+              "explanationAr": "بايب يتيم ربته أخته Mrs Joe وعريسها Joe Gargery صانع الحنين."
+            },
+            {
+              "id": "en-u6-l1-q2",
+              "difficulty": "exam",
+              "promptAr": "أين قابل Pip المجرم أول مرة؟",
+              "options": ["In a churchyard in the marshes", "At Satis House", "In London", "At the forge"],
+              "correctIndex": 0,
+              "explanationAr": "اللقاء الأول حصل في مقبرة المستنقعات (the marshes) مع المجرم الهارب Magwitch."
+            },
+            {
+              "id": "en-u6-l1-q3",
+              "difficulty": "exam",
+              "promptAr": "ماذا سرق Pip من البيت للمجرم؟",
+              "options": ["Food and a file", "Money and jewels", "A gun and books", "Clothes and a hat"],
+              "correctIndex": 0,
+              "explanationAr": "سرق طعام من مخزن البيت ومبرد (file) من ورشة جو، ودي تفاصيل الفصول الأولى المعتمدة."
+            },
+            {
+              "id": "en-u6-l1-q4",
+              "difficulty": "challenge-98",
+              "promptAr": "لماذا أثرت إهانات إستلا على بايب بهذا العمق؟",
+              "options": [
+                "Because he fell in love with her and became ashamed of his humble life",
+                "Because she was his school teacher",
+                "Because he wanted her money",
+                "Because Joe asked him to care about her"
+              ],
+              "correctIndex": 0,
+              "explanationAr": "حب بايب لإستلا خلاه يخجل من أصله وحياته البسيطة، وده أهم محرك للفصول الأولى والسبب النفسي لطموحه."
+            }
+          ]
+        },
+        {
+          "slug": "ge-london-revelations",
+          "titleAr": "Great Expectations (2): لندن والحقائق",
+          "quickSummaryAr": "بايب سافر لندن على حساب ناشر غامض، وفتكر إن Miss Havisham هي اللي بتدعمه عشان يتجوز إستلا. المفاجأة: الناشر هو Magwitch المجرم! وكمان اكتشفوا إن Magwitch هو أب إستلا.",
+          "deepExplanationAr": [
+            "بايب وصل له ثروة من ناشر مجهول، واعتقد إنها من Miss Havisham لهدف الزواج من إستلا.",
+            "سافر لندن ليصبح gentleman تحت إشراف المحامي Jaggers، واتقابل مع صديقه Herbert Pocket.",
+            "المفاجأة: الناشر الحقيقي هو Magwitch المجرم اللي بايب ساعده في الصغر، فسقطت حلمه لأن فلوسه من مجرم.",
+            "اكتشفوا إن Magwitch هو أب إستلا، وإن أمها Molly كانت شغالة عند Jaggers.",
+            "Compeyson هو خصم Magwitch وهو نفسه اللي نصب على Miss Havisham في يوم العرس.",
+            "الخاتمة: Magwitch مات، وثروة بايب راحت، واتفق مع إستلا في نهاية هادئة."
+          ],
+          "examLinkAr": "بييجي سؤال عن هوية الناشر الحقيقي، وسؤال عن علاقة إستلا بالمجرم، وسؤال عن رد فعل بايب عند اكتشاف الحقيقة.",
+          "teacherTrickAr": "الفخ: بايب فكر إن Miss Havisham هي الناشر، لكن الحقيقة Magwitch. لو السؤال عن «من دعم بايب بالفلوس» فالجواب Magwitch، ولو السؤال عن «بايب فكر إن مين» فالجواب Miss Havisham.",
+          "questions": [
+            {
+              "id": "en-u6-l2-q1",
+              "difficulty": "foundation",
+              "promptAr": "من كان الناشر السري لثروة بايب؟",
+              "options": ["Magwitch the convict", "Miss Havisham", "Joe Gargery", "Estella"],
+              "correctIndex": 0,
+              "explanationAr": "الناشر الحقيقي هو Magwitch المجرم اللي بايب ساعده في الصغر، وده الكشف الأهم في الرواية."
+            },
+            {
+              "id": "en-u6-l2-q2",
+              "difficulty": "exam",
+              "promptAr": "ماذا ذهب بايب إلى لندن ليصبح؟",
+              "options": ["To become a gentleman", "To work as a blacksmith", "To marry Estella immediately", "To escape the police"],
+              "correctIndex": 0,
+              "explanationAr": "سافر لندن ليصبح gentleman (رجل نبيل) على حساب ثروة المجرم Magwitch."
+            },
+            {
+              "id": "en-u6-l2-q3",
+              "difficulty": "exam",
+              "promptAr": "من هو والد إستلا؟",
+              "options": ["Magwitch", "Mr Jaggers", "Compeyson", "Herbert Pocket"],
+              "correctIndex": 0,
+              "explanationAr": "Magwitch هو والد إستلا، وأمها Molly شغالة كقابلة عند المحامي Jaggers."
+            },
+            {
+              "id": "en-u6-l2-q4",
+              "difficulty": "challenge-98",
+              "promptAr": "لماذا صُدم بايب عند ظهور الناشر؟",
+              "options": [
+                "Because his gentleman's money came from a convict, not from Miss Havisham",
+                "Because Magwitch asked him for money",
+                "Because he hated London",
+                "Because Estella appeared at that moment"
+              ],
+              "correctIndex": 0,
+              "explanationAr": "الصدمة مركبة: خيال إن Miss Havisham هي اللي بتدعمه انهار، وثروته من مجرم، فحلمه في أن يكون gentleman حقيقي انكشف."
+            }
+          ]
+        },
+        {
+          "slug": "ge-exam-reading",
+          "titleAr": "استراتيجية قطعة الفهم في الامتحان",
+          "quickSummaryAr": "الخطوات: اقرأ القطعة قراءة سريعة الأول لفهم الفكرة العامة، وبعدين افتح الأسئلة وادور على كلمات مفتاحية في القطعة، ومتعتمدش على ذاكرتك للنص خارجها. والاستنتاج من السياق مش من التخمين.",
+          "deepExplanationAr": [
+            "الخطوة 1: قراءة سريعة (skimming) لفهم الفكرة العامة ونوع القطعة.",
+            "الخطوة 2: افتح الأسئلة وقسمها لنوعين: معلومة مباشرة (ادورها بنص القطعة) واستنتاج (استنتج من السياق).",
+            "الخطوة 3: للكلمة غير المعروفة، انظر للسياق قبلها وبعدها، ومتترجمش كل القطعة لأن الوقت محدود.",
+            "الخطوة 4: في سؤال المعنى الأقرب (closest in meaning) اختار الكلمة اللي تناسب الاتجاه العام للجملة.",
+            "الخطوة 5: في سؤال الاستنتاج (suggests) اختار أقرب احتمال للسياق مش أقرب أمنية."
+          ],
+          "examLinkAr": "بييجي سؤال معنى كلمة من السياق، وسؤال استنتاج عن الموقف، وسؤال عن الفكرة العامة للقطعة.",
+          "teacherTrickAr": "الفخ: الخيارات بتضحك: بعضها كلمة موجودة في القطعة لكن مش معناها في السياق. فمش كل كلمة موجودة هي الجواب الصحيح — لازم السياق يأكد.",
+          "questions": [
+            {
+              "id": "en-u6-l3-q1",
+              "difficulty": "foundation",
+              "promptAr": "أفضل أول خطوة قبل الإجابة على أسئلة قطعة الفهم:",
+              "options": [
+                "قراءة القطعة قراءة سريعة لفهم الفكرة العامة",
+                "حفظ كل كلمة في القطعة",
+                "ترجمة القطعة كاملة للعربية",
+                "كتابة ملخص للقطعة"
+              ],
+              "correctIndex": 0,
+              "explanationAr": "القراءة السريعة (skimming) بتديك الفكرة العامة والاتجاه، وبعدها تروح للأسئلة وتدور على الكلمات المفتاحية."
+            },
+            {
+              "id": "en-u6-l3-q2",
+              "difficulty": "exam",
+              "promptAr": "اقرأ القطعة: «Pip received money from a person he did not know. He believed Miss Havisham was helping him so that he could marry Estella. When the convict Magwitch appeared and admitted he was the sender, Pip felt his dreams fall apart.» حسب القطعة، بايب اعتقد أن .......... هي اللي بتساعده.",
+              "options": ["Miss Havisham", "Magwitch", "Joe", "Herbert"],
+              "correctIndex": 0,
+              "explanationAr": "الجملة بتنص صراحة: He believed Miss Havisham was helping him، فالإجابة مباشرة."
+            },
+            {
+              "id": "en-u6-l3-q3",
+              "difficulty": "exam",
+              "promptAr": "في نفس القطعة، كلمة «admitted» أقرب معنى لها:",
+              "options": ["confessed", "denied", "forgot", "refused"],
+              "correctIndex": 0,
+              "explanationAr": "المجرم اعترف أنه هو المرسل، ف admitted هنا = confessed، مش denied أو refused."
+            },
+            {
+              "id": "en-u6-l3-q4",
+              "difficulty": "challenge-98",
+              "promptAr": "في نفس القطعة، عبارة «his dreams fall apart» تعني:",
+              "options": [
+                "Pip's hopes about his future and Estella were shattered",
+                "Pip lost his money at once",
+                "Pip stopped helping Magwitch",
+                "Pip returned to the forge happily"
+              ],
+              "correctIndex": 0,
+              "explanationAr": "انهيار الحلم استنتاج نفسي: حلم بايب في أن يكون gentleman ويتجوز إستلا انهار، مش خسارة فلوس مباشرة أو فعل مش مذكور."
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
